@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.skyla.assistant.assist.SkylaSessionService"
+    android:recognitionService="com.skyla.assistant.assist.SkylaRecognitionService"
+    android:settingsActivity="com.skyla.assistant.ui.SettingsActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true"
+    android:supportsLocalInteraction="true" />

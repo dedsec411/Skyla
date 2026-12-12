@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Skyla</string>
+    <string name="accessibility_label">Skyla Control</string>
+    <string name="accessibility_desc">Lets Skyla press buttons, scroll, type, read your screen, take screenshots, lock the phone and flip Wi-Fi, Bluetooth and other quick toggles when you ask her by voice. Nothing is collected or sent anywhere.</string>
+    <string name="tile_label">Talk to Skyla</string>
+</resources>

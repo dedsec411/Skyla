@@ -1,0 +1,18 @@
+<resources>
+    <style name="Theme.Skyla" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/skyla_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/skyla_violet</item>
+    </style>
+    <style name="Theme.Skyla.Home" parent="Theme.Skyla">
+        <item name="android:windowShowWallpaper">false</item>
+    </style>
+    <style name="Theme.Skyla.Transparent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

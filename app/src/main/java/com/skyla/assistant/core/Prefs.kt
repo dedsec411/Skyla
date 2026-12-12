@@ -1,0 +1,149 @@
+package com.skyla.assistant.core
+
+import android.content.Context
+import android.content.SharedPreferences
+
+object Prefs {
+    private lateinit var sp: SharedPreferences
+
+    fun init(context: Context) {
+        sp = context.getSharedPreferences("skyla", Context.MODE_PRIVATE)
+        if (sp.getInt("prefs_version", 1) < 2) {
+            sp.edit()
+                .putString("speech_mode", "offline")
+                .putBoolean("hud_icons", false)
+                .putFloat("wake_sensitivity", 0.65f)
+                .putInt("prefs_version", 2)
+                .apply()
+        }
+    }
+
+    private fun str(key: String, def: String) = sp.getString(key, def) ?: def
+    private fun putStr(key: String, v: String) = sp.edit().putString(key, v).apply()
+    private fun bool(key: String, def: Boolean) = sp.getBoolean(key, def)
+    private fun putBool(key: String, v: Boolean) = sp.edit().putBoolean(key, v).apply()
+    private fun flt(key: String, def: Float) = sp.getFloat(key, def)
+    private fun putFlt(key: String, v: Float) = sp.edit().putFloat(key, v).apply()
+
+    var setupDone: Boolean
+        get() = bool("setup_done", false)
+        set(v) = putBool("setup_done", v)
+
+    var wakeEnabled: Boolean
+        get() = bool("wake_enabled", true)
+        set(v) = putBool("wake_enabled", v)
+
+    var skylaLock: Boolean
+        get() = bool("skyla_lock", true)
+        set(v) = putBool("skyla_lock", v)
+
+    var wakeSensitivity: Float
+        get() = flt("wake_sensitivity", 0.65f)
+        set(v) = putFlt("wake_sensitivity", v)
+
+    var voiceId: String
+        get() = str("voice_id", VOICE_BUILTIN)
+        set(v) = putStr("voice_id", v)
+
+    var voiceSpeed: Float
+        get() = flt("voice_speed", 1.08f)
+        set(v) = putFlt("voice_speed", v)
+
+    var voicePitch: Float
+        get() = flt("voice_pitch", 1.04f)
+        set(v) = putFlt("voice_pitch", v)
+
+    var speechMode: String
+        get() = str("speech_mode", "offline")
+        set(v) = putStr("speech_mode", v)
+
+    var aiProvider: String
+        get() = str("ai_provider", "gemini")
+        set(v) = putStr("ai_provider", v)
+
+    var aiBaseUrl: String
+        get() = str("ai_base_url", "https://generativelanguage.googleapis.com/v1beta/openai")
+        set(v) = putStr("ai_base_url", v.trimEnd('/'))
+
+    var aiModel: String
+        get() = str("ai_model", "gemini-flash-latest")
+        set(v) = putStr("ai_model", v.trim())
+
+    var aiKey: String
+        get() = str("ai_key", "")
+        set(v) = putStr("ai_key", v.trim())
+
+    var aiEnabled: Boolean
+        get() = bool("ai_enabled", true)
+        set(v) = putBool("ai_enabled", v)
+
+    var userName: String
+        get() = str("user_name", "")
+        set(v) = putStr("user_name", v.trim())
+
+    var homeCity: String
+        get() = str("home_city", "")
+        set(v) = putStr("home_city", v.trim())
+
+    var countryCode: String
+        get() = str("country_code", "")
+        set(v) = putStr("country_code", v.trim())
+
+    var hudIcons: Boolean
+        get() = bool("hud_icons", false)
+        set(v) = putBool("hud_icons", v)
+
+    var overlayEnabled: Boolean
+        get() = bool("overlay_enabled", true)
+        set(v) = putBool("overlay_enabled", v)
+
+    var haptics: Boolean
+        get() = bool("haptics", true)
+        set(v) = putBool("haptics", v)
+
+    var confirmMessages: Boolean
+        get() = bool("confirm_messages", true)
+        set(v) = putBool("confirm_messages", v)
+
+    var dockApps: List<String>
+        get() = str("dock_apps", "").split("|").filter { it.isNotBlank() }
+        set(v) = putStr("dock_apps", v.joinToString("|"))
+
+    var layerOverrides: String
+        get() = str("layer_overrides", "{}")
+        set(v) = putStr("layer_overrides", v)
+
+    var activeLayer: Int
+        get() = sp.getInt("active_layer", 0)
+        set(v) = sp.edit().putInt("active_layer", v).apply()
+
+    var hiddenApps: Set<String>
+        get() = str("hidden_apps", "").split("|").filter { it.isNotBlank() }.toSet()
+        set(v) = putStr("hidden_apps", v.joinToString("|"))
+
+    var notesJson: String
+        get() = str("notes_json", "[]")
+        set(v) = putStr("notes_json", v)
+
+    var remindersJson: String
+        get() = str("reminders_json", "[]")
+        set(v) = putStr("reminders_json", v)
+
+    var listenWaitSec: Int
+        get() = sp.getInt("listen_wait_sec", 8)
+        set(v) = sp.edit().putInt("listen_wait_sec", v).apply()
+
+    var endPauseMs: Int
+        get() = sp.getInt("end_pause_ms", 750)
+        set(v) = sp.edit().putInt("end_pause_ms", v).apply()
+
+    var wakeLockEnabled: Boolean
+        get() = bool("wake_lock", true)
+        set(v) = putBool("wake_lock", v)
+
+    var lastGreetDay: Int
+        get() = sp.getInt("last_greet_day", -1)
+        set(v) = sp.edit().putInt("last_greet_day", v).apply()
+
+    const val VOICE_BUILTIN = "builtin:en_US-hfc_female-medium"
+}

@@ -1,0 +1,80 @@
+package com.skyla.assistant.brain
+
+sealed class Cmd {
+    data class OpenApp(val name: String) : Cmd()
+    data class Call(val who: String) : Cmd()
+    data class Sms(val who: String, val body: String?, val combined: Boolean = false) : Cmd()
+    data class WhatsApp(val who: String, val body: String?, val combined: Boolean = false) : Cmd()
+    object ReadSms : Cmd()
+    data class Alarm(val time: ClockTime?, val inSeconds: Int?, val label: String?) : Cmd()
+    object ShowAlarms : Cmd()
+    data class Timer(val seconds: Int?) : Cmd()
+    data class Reminder(val text: String?, val time: ClockTime?, val inSeconds: Int?) : Cmd()
+    object ListReminders : Cmd()
+    object CancelReminders : Cmd()
+    data class Note(val text: String?) : Cmd()
+    object ReadNotes : Cmd()
+    object ClearNotes : Cmd()
+    data class Flashlight(val on: Boolean?) : Cmd()
+    data class Volume(val op: String, val value: Int? = null) : Cmd()
+    data class Brightness(val op: String, val value: Int? = null) : Cmd()
+    data class Toggle(val what: String, val on: Boolean?) : Cmd()
+    data class Ringer(val mode: String) : Cmd()
+    data class Media(val op: String) : Cmd()
+    data class PlayMusic(val query: String) : Cmd()
+    data class Status(val what: String) : Cmd()
+    data class Global(val what: String) : Cmd()
+    object ReadNotifications : Cmd()
+    object ClearNotifications : Cmd()
+    data class Click(val target: String) : Cmd()
+    data class Scroll(val dir: String) : Cmd()
+    data class TypeText(val text: String) : Cmd()
+    object ReadScreen : Cmd()
+    data class WebSearch(val query: String) : Cmd()
+    data class YouTube(val query: String) : Cmd()
+    data class Navigate(val place: String) : Cmd()
+    data class Weather(val place: String?) : Cmd()
+    data class WhoWhat(val query: String) : Cmd()
+    data class Calculate(val expr: String) : Cmd()
+    data class OpenSettings(val page: String) : Cmd()
+    data class Camera(val selfie: Boolean, val video: Boolean = false) : Cmd()
+    data class Routine(val name: String) : Cmd()
+    data class Chat(val kind: String, val extra: String = "") : Cmd()
+    data class SetName(val name: String) : Cmd()
+    data class Control(val what: String) : Cmd()
+    data class WaCall(val who: String, val video: Boolean) : Cmd()
+    data class InApp(val app: String, val goal: String) : Cmd()
+    object Cancel : Cmd()
+
+    val conversational: Boolean
+        get() = this is WhoWhat || (this is Chat && kind in setOf("sad", "bored", "tired", "love", "sing"))
+}
+
+data class Reply(
+    val say: String,
+    val expectReply: Boolean = false,
+    val post: (() -> Unit)? = null,
+    val pending: Pending? = null
+)
+
+sealed class Pending {
+    val created = System.currentTimeMillis()
+    fun expired() = System.currentTimeMillis() - created > 45_000
+
+    data class SmsBody(val name: String, val number: String) : Pending()
+    data class SmsConfirm(val name: String, val number: String, val body: String) : Pending()
+    data class WaBody(val name: String, val number: String) : Pending()
+    data class WaConfirm(val name: String, val number: String, val body: String) : Pending()
+    class CallWho : Pending()
+    data class SmsWho(val body: String?) : Pending()
+    data class WaWho(val body: String?) : Pending()
+    data class AlarmTime(val label: String?) : Pending()
+    class TimerLength : Pending()
+    data class ReminderTime(val text: String) : Pending()
+    data class ReminderText(val at: Long) : Pending()
+    class NoteText : Pending()
+    class AgentConfirm : Pending()
+    data class WaCallWho(val video: Boolean) : Pending()
+    data class InAppBody(val app: String, val goal: String) : Pending()
+    data class ContactPick(val action: String, val options: List<Pair<String, String>>, val body: String?) : Pending()
+}

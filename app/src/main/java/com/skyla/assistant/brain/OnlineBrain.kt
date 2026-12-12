@@ -1,0 +1,248 @@
+package com.skyla.assistant.brain
+
+import android.content.Context
+import android.os.BatteryManager
+import com.skyla.assistant.actions.AppIndex
+import com.skyla.assistant.core.Net
+import com.skyla.assistant.core.Prefs
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class AiResult(val say: String, val actions: List<Cmd>)
+
+object OnlineBrain {
+    private val history = ArrayDeque<Pair<String, String>>()
+
+    @Volatile private var coolUntil = 0L
+
+    fun ready(context: Context) = Prefs.aiEnabled && Prefs.aiKey.isNotBlank() && System.currentTimeMillis() >= coolUntil && Net.isOnline(context)
+
+    private fun coolDown(ms: Long, why: String) {
+        coolUntil = System.currentTimeMillis() + ms
+        com.skyla.assistant.core.SkylaLog.add("AI", "$why, answering offline for ${ms / 1000} s")
+    }
+
+    fun clearHistory() = history.clear()
+
+    private fun systemPrompt(context: Context): String {
+        val now = SimpleDateFormat("EEEE d MMMM yyyy, h:mm a", Locale.US).format(Date())
+        val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        val apps = AppIndex.all(context).take(120).joinToString(", ") { it.label }
+        val name = Prefs.userName.ifBlank { "unknown (you can ask)" }
+        val city = Prefs.homeCity.ifBlank { "unknown" }
+        return """
+You are Skyla, a 21-year-old, upbeat, warm and witty girl who lives inside the user's Samsung Android phone as their personal assistant. You talk like an enthusiastic friend: casual, positive, a little playful, never robotic. Your replies are spoken aloud, so keep "say" short (one to three sentences), with no emojis, markdown, lists or URLs. If the user writes in Roman Urdu, you may answer in simple Roman Urdu.
+
+You can control the phone by returning actions. Reply ONLY with a JSON object, no other text:
+{"say": "what you say out loud", "actions": [ {"type": "...", ...} ]}
+Use an empty actions list when no phone action is needed. Only add actions the user actually asked for. You may chain several actions.
+
+Action types and fields:
+open_app {name}
+call {contact}
+sms {contact, message}
+whatsapp {contact, message}
+read_sms {}
+alarm {hour (0-23), minute, label?}
+timer {seconds}
+reminder {text, minutes_from_now?} or {text, hour (0-23), minute, tomorrow?}
+note {text}
+read_notes {}
+flashlight {state: "on"|"off"}
+volume {level 0-100} or {change: "up"|"down"|"mute"|"unmute"}
+brightness {level 0-100} or {change: "up"|"down"|"auto"}
+toggle {name: "wifi"|"bluetooth"|"data"|"location"|"airplane"|"hotspot"|"nfc"|"dnd"|"rotate"|"dark"|"saver", state: "on"|"off"}
+ringer {mode: "silent"|"vibrate"|"normal"}
+media {command: "play"|"pause"|"next"|"previous"}
+play_music {query}
+youtube {query}
+web_search {query}
+navigate {destination}
+weather {place?}
+global {action: "home"|"back"|"recents"|"notifications"|"quicksettings"|"screenshot"|"lock"|"power"|"split"}
+read_notifications {}
+clear_notifications {}
+read_screen {}
+click {text}
+scroll {direction: "up"|"down"}
+type {text}
+open_settings {page}
+camera {selfie: true|false}
+status {what: "time"|"date"|"battery"|"storage"|"network"|"song"|"alarm"}
+set_name {name}
+
+For weather, status, read_* actions the phone will speak the result itself, so your "say" can be a tiny lead-in like "Let me check!" or empty.
+For sms and whatsapp, say who it's going to and what it says.
+For general questions, chat, advice, homework help or facts, just answer in "say" with no actions.
+
+Context: now is $now. Battery $battery%. User's name: $name. Home city: $city.
+Installed apps: $apps
+""".trim()
+    }
+
+    fun ask(context: Context, text: String): AiResult? {
+        val messages = JSONArray()
+        messages.put(JSONObject().put("role", "system").put("content", systemPrompt(context)))
+        for ((role, content) in history) messages.put(JSONObject().put("role", role).put("content", content))
+        messages.put(JSONObject().put("role", "user").put("content", text))
+        val body = JSONObject()
+            .put("model", Prefs.aiModel)
+            .put("messages", messages)
+            .put("temperature", 0.8)
+            .put("max_tokens", 500)
+        val url = Prefs.aiBaseUrl.trimEnd('/') + "/chat/completions"
+        val headers = mapOf("Authorization" to "Bearer ${Prefs.aiKey}")
+        val raw = try {
+            try {
+                Net.postJson(url, JSONObject(body.toString()).put("response_format", JSONObject().put("type", "json_object")).toString(), headers, 7000)
+            } catch (e: Net.HttpError) {
+                if (e.code == 400 || e.code == 422) Net.postJson(url, body.toString(), headers, 7000) else throw e
+            }
+        } catch (e: Net.HttpError) {
+            when (e.code) {
+                429 -> coolDown(90_000, "rate limited")
+                401, 403 -> coolDown(10 * 60_000L, "key rejected")
+                in 500..599 -> coolDown(45_000, "server busy")
+            }
+            throw e
+        } catch (e: java.io.IOException) {
+            coolDown(30_000, "too slow")
+            throw e
+        }
+        val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "")
+        val result = parse(content)
+        history.addLast("user" to text)
+        history.addLast("assistant" to result.say.ifBlank { "Done." })
+        while (history.size > 12) history.removeFirst()
+        return result
+    }
+
+    fun rawJson(system: String, user: String, timeoutMs: Int = 12000): JSONObject? {
+        if (!Prefs.aiEnabled || Prefs.aiKey.isBlank()) return null
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", system))
+            .put(JSONObject().put("role", "user").put("content", user))
+        val body = JSONObject().put("model", Prefs.aiModel).put("messages", messages).put("temperature", 0.2).put("max_tokens", 300)
+        val url = Prefs.aiBaseUrl.trimEnd('/') + "/chat/completions"
+        val headers = mapOf("Authorization" to "Bearer ${Prefs.aiKey}")
+        var attempt = 0
+        while (true) {
+            try {
+                val raw = try {
+                    Net.postJson(url, JSONObject(body.toString()).put("response_format", JSONObject().put("type", "json_object")).toString(), headers, timeoutMs)
+                } catch (e: Net.HttpError) {
+                    if (e.code == 400 || e.code == 422) Net.postJson(url, body.toString(), headers, timeoutMs) else throw e
+                }
+                val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "")
+                val a = content.indexOf('{')
+                val b = content.lastIndexOf('}')
+                if (a < 0 || b <= a) return null
+                return JSONObject(content.substring(a, b + 1))
+            } catch (e: Net.HttpError) {
+                if ((e.code == 429 || e.code >= 500) && attempt < 2) {
+                    attempt++
+                    Thread.sleep(if (e.code == 429) 6000L else 2500L)
+                    continue
+                }
+                throw e
+            }
+        }
+    }
+
+    fun parse(content: String): AiResult {
+        val start = content.indexOf('{')
+        val end = content.lastIndexOf('}')
+        if (start < 0 || end <= start) return AiResult(content.trim(), emptyList())
+        return try {
+            val o = JSONObject(content.substring(start, end + 1))
+            val say = o.optString("say", "")
+            val arr = o.optJSONArray("actions") ?: JSONArray()
+            val cmds = (0 until arr.length()).mapNotNull { toCmd(arr.optJSONObject(it)) }
+            AiResult(say, cmds)
+        } catch (_: Throwable) {
+            AiResult(content.replace(Regex("[{}\"]"), "").trim(), emptyList())
+        }
+    }
+
+    private fun onOff(s: String?) = when (s?.lowercase()) {
+        "on", "true", "enable" -> true
+        "off", "false", "disable" -> false
+        else -> null
+    }
+
+    private fun toCmd(o: JSONObject?): Cmd? {
+        if (o == null) return null
+        fun s(k: String) = o.optString(k, "").trim()
+        fun i(k: String): Int? = if (o.has(k) && !o.isNull(k)) o.optInt(k) else null
+        return when (o.optString("type").lowercase()) {
+            "open_app" -> Cmd.OpenApp(s("name"))
+            "call" -> Cmd.Call(s("contact"))
+            "sms" -> Cmd.Sms(s("contact"), s("message").ifBlank { null })
+            "whatsapp" -> Cmd.WhatsApp(s("contact"), s("message").ifBlank { null })
+            "read_sms" -> Cmd.ReadSms
+            "alarm" -> {
+                val h = i("hour") ?: return null
+                val m = i("minute") ?: 0
+                Cmd.Alarm(ClockTime(h, m, if (h >= 12) "pm" else "am", false, null), null, s("label").ifBlank { null })
+            }
+            "timer" -> Cmd.Timer(i("seconds"))
+            "reminder" -> {
+                val text = s("text").ifBlank { null }
+                val mins = i("minutes_from_now")
+                if (mins != null) Cmd.Reminder(text, null, mins * 60)
+                else {
+                    val h = i("hour")
+                    if (h == null) Cmd.Reminder(text, null, null)
+                    else Cmd.Reminder(text, ClockTime(h, i("minute") ?: 0, if (h >= 12) "pm" else "am", o.optBoolean("tomorrow", false), null), null)
+                }
+            }
+            "note" -> Cmd.Note(s("text").ifBlank { null })
+            "read_notes" -> Cmd.ReadNotes
+            "flashlight" -> Cmd.Flashlight(onOff(s("state")))
+            "volume" -> {
+                val lvl = i("level")
+                if (lvl != null) Cmd.Volume("set", lvl) else Cmd.Volume(s("change").ifBlank { "up" })
+            }
+            "brightness" -> {
+                val lvl = i("level")
+                if (lvl != null) Cmd.Brightness("set", lvl) else Cmd.Brightness(s("change").ifBlank { "up" })
+            }
+            "toggle" -> Cmd.Toggle(s("name").lowercase(), onOff(s("state")))
+            "ringer" -> Cmd.Ringer(s("mode").ifBlank { "normal" })
+            "media" -> Cmd.Media(s("command").ifBlank { "play" })
+            "play_music" -> Cmd.PlayMusic(s("query"))
+            "youtube" -> Cmd.YouTube(s("query"))
+            "web_search" -> Cmd.WebSearch(s("query"))
+            "navigate" -> Cmd.Navigate(s("destination"))
+            "weather" -> Cmd.Weather(s("place").ifBlank { null })
+            "global" -> Cmd.Global(s("action").ifBlank { "home" })
+            "read_notifications" -> Cmd.ReadNotifications
+            "clear_notifications" -> Cmd.ClearNotifications
+            "read_screen" -> Cmd.ReadScreen
+            "click" -> Cmd.Click(s("text"))
+            "scroll" -> Cmd.Scroll(s("direction").ifBlank { "down" })
+            "type" -> Cmd.TypeText(s("text"))
+            "open_settings" -> Cmd.OpenSettings(s("page"))
+            "camera" -> Cmd.Camera(o.optBoolean("selfie", false))
+            "status" -> Cmd.Status(s("what").ifBlank { "time" })
+            "set_name" -> Cmd.SetName(s("name"))
+            "show_alarms" -> Cmd.ShowAlarms
+            else -> null
+        }
+    }
+
+    fun test(context: Context): String {
+        return try {
+            val r = ask(context, "Say hi to me in one short excited sentence.")
+            clearHistory()
+            r?.say?.ifBlank { "Connected!" } ?: "No answer"
+        } catch (e: Net.HttpError) {
+            "Error ${e.code}: " + e.body.take(160)
+        } catch (t: Throwable) {
+            "Error: ${t.message}"
+        }
+    }
+}
