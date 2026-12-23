@@ -24,6 +24,9 @@ if (-not $jhome) { Stop-Here 'Android Studio Java not found. Nothing was changed
 $java = "$jhome/bin/java.exe"
 $keytool = "$jhome/bin/keytool.exe"
 
+$free = (Get-Item -LiteralPath $here).PSDrive.Free
+if ($free -and $free -lt 700MB) { Stop-Here 'This drive needs about 700 MB free. Move the Skyla-1.5 folder to a drive with space (E:) and run it again. Nothing was changed.' }
+
 Say '1/6 Putting the app file together'
 $raw = Join-Path $work 'skyla-unsigned.apk'
 $out = [IO.File]::Create($raw)
@@ -134,7 +137,7 @@ Say '6/6 Optimising for this phone (up to two minutes)'
 Start-Sleep -Seconds 12
 $crash = (& $adb -s $phone logcat -b crash -d 2>$null | Out-String)
 $running = (& $adb -s $phone shell pidof $pkg | Out-String).Trim()
-Remove-Item -LiteralPath $raw -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $raw, $old -Force -ErrorAction SilentlyContinue
 if ($crash -match [regex]::Escape($pkg) -or -not $running) {
     $log = Join-Path $here 'skyla-crash.txt'
     $crash | Out-File -FilePath $log -Encoding utf8
