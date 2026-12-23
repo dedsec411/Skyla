@@ -65,6 +65,18 @@ object Prefs {
         get() = bool("roman_urdu", true)
         set(v) = putBool("roman_urdu", v)
 
+    var announceChats: String
+        get() = str("announce_chats", "headphones")
+        set(v) = putStr("announce_chats", v)
+
+    var announceGroups: Boolean
+        get() = bool("announce_groups", false)
+        set(v) = putBool("announce_groups", v)
+
+    var announceLocked: Boolean
+        get() = bool("announce_locked", false)
+        set(v) = putBool("announce_locked", v)
+
     var confirmCalls: Boolean
         get() = bool("confirm_calls", false)
         set(v) = putBool("confirm_calls", v)

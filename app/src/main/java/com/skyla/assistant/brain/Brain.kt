@@ -54,6 +54,7 @@ object Brain {
         if (!active()) return Reply("")
         var text = CommandParser.clean(raw)
         if (followUp != null) {
+            if (followUp is Pending.ChatOffer && (text.isBlank() || followUp.expired())) return Reply("", done = true)
             if (text.isBlank() || followUp.expired() || UnlockGate.needsUnlock(context)) {
                 if (followUp is Pending.AgentConfirm) AppAgent.stop()
                 return if (UnlockGate.needsUnlock(context)) CommandPolicy.unlockRequired() else Reply("Cancelled.")
@@ -223,7 +224,7 @@ object Brain {
     private fun resolve(context: Context, p: Pending, text: String, raw: String): Reply? {
         val isYes = Confirmation.approved(raw)
         val isNo = no.containsMatchIn(text)
-        if (p !is Pending.AgentConfirm && text.matches(Regex("^(cancel|never ?mind|forget it|stop)$"))) return Reply(Persona.cancelled())
+        if (p !is Pending.AgentConfirm && p !is Pending.ChatOffer && text.matches(Regex("^(cancel|never ?mind|forget it|stop)$"))) return Reply(Persona.cancelled())
         return when (p) {
             is Pending.WaCallWho -> Actions.waCall(context, text, p.video)
             is Pending.InAppBody -> Actions.execute(context, Cmd.InApp(p.app, "${p.goal} saying \"$text\""))
@@ -269,6 +270,14 @@ object Brain {
                 }
                 isNo -> Reply("Okay, my mistake. Say it once more?")
                 else -> null
+            }
+            is Pending.ChatOffer -> Actions.answerChat(context, p, raw)
+            is Pending.ChatBody -> Actions.confirmChat(p.key, p.title, raw)
+            is Pending.ChatConfirm -> when {
+                isYes -> Actions.sendChat(context, p)
+                isNo -> Reply("Okay, not sending it.")
+                text.startsWith("change it to ") || text.startsWith("say ") -> Actions.confirmChat(p.key, p.title, text.removePrefix("change it to ").removePrefix("say "))
+                else -> Reply("I left it unsent.")
             }
             is Pending.TeachWho -> Actions.teach(context, text)
             is Pending.TeachSample -> Actions.teachSample(context, p, raw)

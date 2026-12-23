@@ -1,3 +1,10 @@
+## What's new in 1.7.0 (build 15)
+
+- WhatsApp read and reply. New messages are read aloud over headphones or Bluetooth, then she asks if you want to reply. Settings, WhatsApp changes this to Off or Always, and adds groups or reading while locked.
+- Ask any time: "read my WhatsApp", "read the message from Ammi", "reply to Ammi saying I'm coming", "message parho", "jawab do".
+- Replies use the notification's own reply button, so WhatsApp does not open. Every reply is read back with the person's name and needs a yes. Replying needs an unlocked phone.
+- Message text is only read out. It is never run as a command or sent to the online AI. Muted chats and Do Not Disturb stay quiet.
+
 ## What's new in 1.6.0 (build 14)
 
 - Roman Urdu commands, offline: "ammi ko call karo", "torch on karo", "whatsapp kholo", "subah saat baje ka alarm lagao". The English recogniser's mishearings are matched by sound. When it is close but not certain she asks "Did you mean" and remembers your pronunciation after a yes. Replies stay in English. Turn it off in Settings, Conversation.

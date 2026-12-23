@@ -9,6 +9,8 @@ import android.media.session.PlaybackState
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.skyla.assistant.core.Prefs
+import com.skyla.assistant.service.SkylaService
 
 data class NoteItem(val app: String, val title: String, val text: String, val time: Long)
 
@@ -42,6 +44,38 @@ class SkylaNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
+        for (c in chats()) seen[c.key] = c.time
+    }
+
+    private val seen = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val waiting = HashMap<String, Runnable>()
+
+    fun chats(): List<Chat> = try {
+        (activeNotifications ?: emptyArray()).mapNotNull { runCatching { ChatInbox.read(it) }.getOrNull() }
+    } catch (_: Throwable) {
+        emptyList()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        if (!ChatInbox.handles(sbn.packageName)) return
+        val chat = runCatching { ChatInbox.read(sbn) }.getOrNull() ?: return
+        val fresh = chat.time > (seen[chat.key] ?: 0L)
+        seen[chat.key] = maxOf(chat.time, seen[chat.key] ?: 0L)
+        if (!fresh || Prefs.announceChats == "off" || (chat.group && !Prefs.announceGroups)) return
+        val rank = Ranking()
+        if (rankingMap.getRanking(sbn.key, rank) && (!rank.matchesInterruptionFilter() || rank.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT)) return
+        waiting.remove(chat.key)?.let { main.removeCallbacks(it) }
+        val go = Runnable {
+            waiting.remove(chat.key)
+            if (SkylaService.running) SkylaService.send(this, SkylaService.ACTION_CHAT, chat.key)
+        }
+        waiting[chat.key] = go
+        main.postDelayed(go, 2500)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        waiting.remove(sbn.key)?.let { main.removeCallbacks(it) }
     }
 
     override fun onListenerDisconnected() {

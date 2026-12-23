@@ -28,7 +28,9 @@ object RomanUrdu {
         "lock the phone" to listOf("phone lock karo", "phone lock kar do", "screen lock karo"),
         "take a screenshot" to listOf("screenshot lo", "screenshot le lo", "screenshot lelo"),
         "read my notifications" to listOf("notifications parho", "notification parho", "notifications sunao", "notifications batao", "meri notifications parho"),
-        "read my messages" to listOf("message parho", "messages parho", "mere message parho", "messages sunao"),
+        "read my whatsapp messages" to listOf("message parho", "messages parho", "mere message parho", "messages sunao", "whatsapp parho", "whatsapp message parho", "whatsapp ke message parho", "whatsapp message sunao"),
+        "read my texts" to listOf("sms parho", "sms sunao"),
+        "reply" to listOf("jawab do", "jawab de do", "reply karo"),
         "silent mode" to listOf("phone silent karo", "phone silent kar do", "silent karo", "phone silent par lagao"),
         "vibrate mode" to listOf("phone vibrate karo", "phone vibrate par lagao"),
         "ringer on" to listOf("silent hatao", "phone normal karo"),
@@ -101,6 +103,8 @@ object RomanUrdu {
 
     private val verb = "(?:karo|kardo|kar do|kar dein|karein|krdo|kro|bhejo|bhej do|lagao|laga do|milao)"
     private val typed = listOf(
+        Regex("^(.+?) ko (?:jawab|reply) (?:do|de do|karo|kar do) (?:ke|k|kay|keh|that) (.+)$") to "reply to %1 saying %2",
+        Regex("^(.+?) ko (?:jawab|reply) (?:do|de do|karo|kar do)$") to "reply to %1",
         Regex("^(.+?) ko (?:whatsapp|wa) (?:par |pe |pr )?(?:message |msg )?$verb (?:ke|k|kay|keh|that) (.+)$") to "whatsapp message to %1 saying %2",
         Regex("^(.+?) ko (?:message|msg|sms) $verb (?:ke|k|kay|keh|that) (.+)$") to "message to %1 saying %2",
         Regex("^(?:whatsapp )(?:par |pe |pr )(.+?) ko (?:message |msg )?$verb (?:ke|k|kay|keh|that) (.+)$") to "whatsapp message to %1 saying %2",

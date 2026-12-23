@@ -39,7 +39,10 @@ import android.telephony.TelephonyManager
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.skyla.assistant.access.SkylaAccessibilityService
+import com.skyla.assistant.access.Chat
+import com.skyla.assistant.access.ChatInbox
 import com.skyla.assistant.access.SkylaNotificationListener
+import com.skyla.assistant.brain.ChatTalk
 import com.skyla.assistant.brain.NameBook
 import com.skyla.assistant.brain.Calc
 import com.skyla.assistant.brain.ClockTime
@@ -227,6 +230,8 @@ object Actions {
             Prefs.userName = cmd.name
             Reply("Love it! I'll call you ${cmd.name} from now on.")
         }
+        is Cmd.ReadChats -> readChats(ctx, cmd.who)
+        is Cmd.ReplyChat -> replyChat(ctx, cmd.who, cmd.body)
         is Cmd.TeachName -> teach(ctx, cmd.who)
         is Cmd.Control -> control(ctx, cmd.what)
         is Cmd.Cancel -> { AppAgent.stop(); Reply(Persona.cancelled()) }
@@ -528,6 +533,68 @@ object Actions {
         } catch (_: Throwable) {
             number
         }
+    }
+
+    private fun readChats(ctx: Context, who: String?): Reply {
+        if (SkylaNotificationListener.instance == null) return Reply(Persona.notAllowed("notification access"))
+        val chats = ChatInbox.all()
+        if (chats.isEmpty()) return Reply("No unread WhatsApp messages.")
+        if (who != null) {
+            val chat = ChatInbox.find(who) ?: return Reply("I don't see an unread WhatsApp message from $who.")
+            return offerChat(chat, emptyList())
+        }
+        val lead = if (chats.size > 1) "${chats.size} chats. " else ""
+        return offerChat(chats[0], chats.drop(1).map { it.key }, lead)
+    }
+
+    fun offerChat(chat: Chat, rest: List<String>, lead: String = ""): Reply {
+        ChatInbox.opened(chat)
+        val ask = when {
+            chat.reply == null && rest.isEmpty() -> return Reply(lead + chat.script())
+            chat.reply == null -> "Next one?"
+            rest.isEmpty() -> "Want to reply?"
+            else -> "Reply, or next?"
+        }
+        return Reply("$lead${chat.script()} $ask", expectReply = true, pending = Pending.ChatOffer(chat.key, chat.title, rest))
+    }
+
+    fun answerChat(ctx: Context, p: Pending.ChatOffer, raw: String): Reply {
+        fun next(): Reply {
+            val keys = p.rest.dropWhile { ChatInbox.byKey(it) == null }
+            val chat = keys.firstOrNull()?.let { ChatInbox.byKey(it) } ?: return Reply("That's everything.", done = true)
+            return offerChat(chat, keys.drop(1))
+        }
+        return when (val a = ChatTalk.answer(raw)) {
+            ChatTalk.Answer.Yes -> if (ChatInbox.byKey(p.key)?.reply == null) next() else chatBody(p.key, p.title)
+            is ChatTalk.Answer.Say -> confirmChat(p.key, p.title, a.body)
+            ChatTalk.Answer.Next -> next()
+            ChatTalk.Answer.Again -> ChatInbox.byKey(p.key)?.let { offerChat(it, p.rest) } ?: Reply("That message is gone now.", done = true)
+            ChatTalk.Answer.No -> Reply("Okay.", done = true)
+            ChatTalk.Answer.Other -> Reply("", done = true)
+        }
+    }
+
+    private fun chatBody(key: String, title: String) =
+        Reply("What should I tell ${ChatTalk.speakable(title, 40)}?", expectReply = true, pending = Pending.ChatBody(key, title))
+
+    fun confirmChat(key: String, title: String, body: String): Reply {
+        val text = body.trim().replaceFirstChar { it.uppercase() }
+        return Reply("Reply to ${ChatTalk.speakable(title, 40)}: $text. Send it?", expectReply = true, pending = Pending.ChatConfirm(key, title, text))
+    }
+
+    private fun replyChat(ctx: Context, who: String?, body: String?): Reply {
+        if (SkylaNotificationListener.instance == null) return Reply(Persona.notAllowed("notification access"))
+        val chat = if (who == null) ChatInbox.recent() else ChatInbox.find(who)
+        if (chat?.reply == null) return if (who == null) Reply("There's no unread WhatsApp message to reply to.") else whatsapp(ctx, Cmd.WhatsApp(who, body))
+        ChatInbox.opened(chat)
+        return if (body.isNullOrBlank()) chatBody(chat.key, chat.title) else confirmChat(chat.key, chat.title, body)
+    }
+
+    fun sendChat(ctx: Context, p: Pending.ChatConfirm): Reply {
+        if (UnlockGate.needsUnlock(ctx)) return CommandPolicy.unlockRequired()
+        if (dry("whatsapp reply")) return Reply("Test mode. I didn't send it.")
+        return if (ChatInbox.send(ctx, p.key, p.title, p.body)) Reply("Sent!")
+        else Reply("That notification is gone, so I didn't send it. Say, WhatsApp ${ChatTalk.speakable(p.title, 40)}, and I'll do it the long way.")
     }
 
     private fun readSms(ctx: Context): Reply {

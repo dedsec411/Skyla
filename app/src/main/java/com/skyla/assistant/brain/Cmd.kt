@@ -49,6 +49,8 @@ sealed class Cmd {
         var check = false
     }
     data class InApp(val app: String, val goal: String) : Cmd()
+    data class ReadChats(val who: String?) : Cmd()
+    data class ReplyChat(val who: String?, val body: String?) : Cmd()
     data class TeachName(val who: String?) : Cmd()
     object Cancel : Cmd()
 
@@ -60,7 +62,8 @@ data class Reply(
     val say: String,
     val expectReply: Boolean = false,
     val post: (() -> Unit)? = null,
-    val pending: Pending? = null
+    val pending: Pending? = null,
+    val done: Boolean = false
 )
 
 sealed class DeleteTarget(val description: String) {
@@ -72,7 +75,8 @@ sealed class DeleteTarget(val description: String) {
 
 sealed class Pending {
     val created = System.currentTimeMillis()
-    fun expired() = System.currentTimeMillis() - created > 45_000
+    open val life = 45_000L
+    fun expired() = System.currentTimeMillis() - created > life
 
     data class SmsBody(val name: String, val number: String) : Pending()
     data class SmsConfirm(val name: String, val number: String, val body: String) : Pending()
@@ -92,6 +96,11 @@ sealed class Pending {
     data class DeleteConfirm(val target: DeleteTarget) : Pending()
     data class CallConfirm(val name: String, val number: String, val video: Boolean? = null, val heard: String = "") : Pending()
     data class MeantConfirm(val english: String, val heard: String) : Pending()
+    data class ChatOffer(val key: String, val title: String, val rest: List<String>) : Pending() {
+        override val life = 90_000L
+    }
+    data class ChatBody(val key: String, val title: String) : Pending()
+    data class ChatConfirm(val key: String, val title: String, val body: String) : Pending()
     class TeachWho : Pending()
     data class TeachSample(val name: String, val left: Int, val learned: Int) : Pending()
     data class ClickConfirm(val pkg: String, val label: String) : Pending()

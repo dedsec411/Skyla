@@ -57,6 +57,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         const val ACTION_TOGGLE_WAKE = "com.skyla.TOGGLE_WAKE"
         const val ACTION_SAY = "com.skyla.SAY"
         const val ACTION_ASK = "com.skyla.ASK"
+        const val ACTION_CHAT = "com.skyla.CHAT"
         const val ACTION_TEACH = "com.skyla.TEACH"
         const val ACTION_TEXT = "com.skyla.TEXT"
         const val ACTION_REFRESH = "com.skyla.REFRESH"
@@ -293,6 +294,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 engine.pause()
                 respond(Reply(q, expectReply = true), turn)
             }
+            ACTION_CHAT -> intent.getStringExtra(EXTRA_TEXT)?.let { announce(it, 0) }
             ACTION_TEACH -> intent.getStringExtra(EXTRA_TEXT)?.let { name ->
                 if (inCall() || UnlockGate.needsUnlock(this)) return@let
                 Actions.cancelDeferred()
@@ -712,6 +714,10 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             handler.postDelayed({ if (myTurn == turn) beginCommand(quiet = true) }, 120)
             return
         }
+        if (reply.done) {
+            endConvo(myTurn, 100, "chat finished")
+            return
+        }
         if (Brain.lastCommand() == com.skyla.assistant.brain.Cmd.Control("wake_off")) refreshNotification()
         if (resumeText != null) {
             convoScreenWasOff = false
@@ -743,6 +749,48 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         is com.skyla.assistant.brain.Cmd.Global -> true
         is com.skyla.assistant.brain.Cmd.Control -> c.what in setOf("quiet", "wake_off", "settings")
         else -> false
+    }
+
+    private fun privateAudio(): Boolean {
+        val types = setOf(
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, 26
+        )
+        val am = getSystemService(AudioManager::class.java) ?: return false
+        return am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in types }
+    }
+
+    private fun announce(key: String, tries: Int) {
+        if (Prefs.announceChats == "off" || VoiceEnrollment.active) return
+        val private = privateAudio()
+        if (Prefs.announceChats == "headphones" && !private) return
+        if (inCall() || !isIdleMode() || inConvo) {
+            if (tries < 12) handler.postDelayed({ announce(key, tries + 1) }, 5000)
+            return
+        }
+        val locked = UnlockGate.needsUnlock(this)
+        if (locked && !(Prefs.announceLocked && private)) return
+        val chat = com.skyla.assistant.access.ChatInbox.byKey(key) ?: return
+        SkylaLog.add("CHAT", if (locked) "read a message while locked" else "read a message")
+        if (locked) {
+            com.skyla.assistant.access.ChatInbox.opened(chat)
+            turn++
+            val myTurn = turn
+            engine.pause()
+            SkylaState.reply("New WhatsApp message")
+            SkylaState.set(Mode.SPEAKING)
+            SkylaVoice.speak(this, chat.script()) { if (myTurn == turn) goIdle() }
+            return
+        }
+        Actions.cancelDeferred()
+        brainJob?.cancel()
+        turn++
+        followUpTurn = false
+        thinkStart = System.currentTimeMillis()
+        startConvo()
+        val reply = Actions.offerChat(chat, emptyList())
+        reply.pending?.let { Brain.setPending(it) }
+        respond(if (reply.pending == null) reply.copy(done = true) else reply, turn)
     }
 
     private fun speakOnly(text: String) {

@@ -308,6 +308,26 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ToggleRow("Ask before calling", "Off: I call straight away when I'm sure of the name. I always check when I'm not.", askCall) { askCall = it; Prefs.confirmCalls = it }
             }
 
+            Section("WHATSAPP") {
+                var mode by remember { mutableStateOf(Prefs.announceChats) }
+                var groups by remember { mutableStateOf(Prefs.announceGroups) }
+                var locked by remember { mutableStateOf(Prefs.announceLocked) }
+                Text("Read new messages aloud", fontFamily = Sky.Rajdhani, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Sky.Text)
+                Text("I read it, ask if you want to reply, and check with you before sending. Say \"read my WhatsApp\" any time. Muted chats and Do Not Disturb stay quiet.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((id, label) in listOf("off" to "Off", "headphones" to "Headphones or Bluetooth", "always" to "Always")) Chip(label, mode == id) {
+                        mode = id
+                        Prefs.announceChats = id
+                    }
+                }
+                ToggleRow("Group chats too", "Off: groups are only read when you ask.", groups) { groups = it; Prefs.announceGroups = it }
+                ToggleRow("Read while locked", "Only over headphones or Bluetooth. Replying still needs an unlock.", locked) { locked = it; Prefs.announceLocked = it }
+                if (!com.skyla.assistant.access.SkylaNotificationListener.isEnabled(ctx)) SkyButton("Allow notification access") {
+                    ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+
             Section("NAMES") {
                 NameTrainer()
             }

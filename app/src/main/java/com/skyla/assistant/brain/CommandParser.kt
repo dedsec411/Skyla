@@ -65,6 +65,7 @@ object CommandParser {
         return fixed + t.substring(sp)
     }
     private val politeLead = Regex("^(please|can you|could you|would you|will you|i want you to|i need you to|i'd like you to|i would like you to|kindly|just|and|so|um|uh|hmm|okay|ok|yeah|yes)\\s+")
+    private val bodyComing = Regex("\\b(saying|say|says|reply|respond|with the message)$")
     private val politeTail = Regex("\\s+(please|for me|right now|thanks|thank you|okay|ok)$")
 
     fun clean(raw: String): String {
@@ -74,7 +75,10 @@ object CommandParser {
         t = t.replace(Regex("\\s+"), " ").trim()
         repeat(2) { t = t.replace(wake, "").trim() }
         repeat(4) { t = t.replace(politeLead, "").trim() }
-        repeat(2) { t = t.replace(politeTail, "").trim() }
+        repeat(2) {
+            val cut = t.replace(politeTail, "").trim()
+            if (!bodyComing.containsMatchIn(cut)) t = cut
+        }
         t = fixAsr(t)
         t = t.replace(Regex("\\b(you tube|u tube)\\b"), "youtube")
         t = t.replace(Regex("\\b(open|on|launch|start|in) (you to|you two|you tub|youtub)$"), "$1 youtube")
@@ -117,6 +121,7 @@ object CommandParser {
                 return Cmd.InApp(appName(app.removeSuffix(" app")), it.groupValues[2].trim())
             }
         }
+        chats(t)?.let { return it }
         control(t)?.let { return it }
         routine(t)?.let { return it }
         notificationsAndGlobal(t)?.let { return it }
@@ -144,6 +149,20 @@ object CommandParser {
         openApp(t)?.let { return it }
         chat(t)?.let { return it }
         whoWhat(t)?.let { return it }
+        return null
+    }
+
+    private fun chats(t: String): Cmd? {
+        val w = t.replace(Regex("(whats ?app|what's app|whatsup)"), "whatsapp")
+        if (has(w, "^(read|check|show|any|hear)( me)?( my| the)?( new| unread| latest| last| recent)* whatsapp( messages?| texts?| chats?)?$") ||
+            has(w, "^(read|check|show|any|do i have|have i got|are there)( me)?( any)?( my| the)?( new| unread| latest| last)* (messages?|texts?|chats?)( from| on| in) whatsapp$") ||
+            has(w, "^(who|did (anyone|someone|anybody)) (messaged?|text(ed)?) me on whatsapp$|^do i have( any)?( new)? whatsapp messages$")) return Cmd.ReadChats(null)
+        find(w, "^(?:read|check|show)(?: me)?(?: the| my)?(?: new| last| latest)?(?: whatsapp)? messages? (?:from|of) (.+?)(?: on whatsapp)?$")?.let { return Cmd.ReadChats(stripArticles(it.groupValues[1])) }
+        find(w, "^what did (.+?) (?:send|text|message|whatsapp) me(?: on whatsapp)?$")?.let { return Cmd.ReadChats(stripArticles(it.groupValues[1])) }
+        if (has(w, "^(reply|respond)( back)?( to (the |that |this |my )?((last|latest) )?(message|whatsapp|whatsapp message|him|her|them|it))?$")) return Cmd.ReplyChat(null, null)
+        find(w, "^(?:reply|respond) to (?:him|her|them|that|the last message) (?:saying|that|with|and say) (.+)$")?.let { return Cmd.ReplyChat(null, it.groupValues[1]) }
+        find(w, "^(?:reply|respond) to (.+?)(?: on whatsapp)?(?: (?:saying|that|with|and say) (.+))?$")?.let { return Cmd.ReplyChat(stripArticles(it.groupValues[1]), it.groupValues[2].ifBlank { null }) }
+        find(w, "^(?:reply|respond)(?: back)?(?: (?:saying|that|with|and say))? (.+)$")?.let { return Cmd.ReplyChat(null, it.groupValues[1]) }
         return null
     }
 
