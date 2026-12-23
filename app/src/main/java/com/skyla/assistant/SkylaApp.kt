@@ -9,6 +9,9 @@ class SkylaApp : Application() {
         super.onCreate()
         instance = this
         Prefs.init(this)
+        kotlin.concurrent.thread(name = "skyla-heard-model") {
+            runCatching { com.skyla.assistant.brain.HeardModel.load(assets.open("models/heard.bin")) }.onFailure { com.skyla.assistant.core.SkylaLog.error("MODEL", it) }
+        }
         Notifs.createChannels(this)
         val packages = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: android.content.Intent) = com.skyla.assistant.actions.AppIndex.invalidate()

@@ -1,3 +1,11 @@
+## What's new in 1.8.0 (build 16)
+
+- A small trained model (212 KB, `assets/models/heard.bin`) turns the English recogniser's mishearings of Roman Urdu into commands. It was trained on about 3,000 synthetic clips. On a voice left out of training the right command ran straight away 47 to 84 percent of the time, up from 22 to 52 percent.
+- A Roman Urdu grammar: filler words (yaar, zara, bhai), short spellings (kro, bje, krdo, msg), alarms with sarhe, sawa and paune, timers, reminders, notes, expenses, directions, weather by city, music and lookups.
+- World clock: "what time is it in London".
+- Fixed: "remind me tomorrow to" lost part of the word, and "off" can no longer be matched to "on".
+- `training/` holds the phrases and scripts. The scripts expect the original workspace paths and the Piper Urdu and Hindi voices.
+
 ## What's new in 1.7.0 (build 15)
 
 - WhatsApp read and reply. New messages are read aloud over headphones or Bluetooth, then she asks if you want to reply. Settings, WhatsApp changes this to Off or Always, and adds groups or reading while locked.

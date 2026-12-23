@@ -1,13 +1,13 @@
 package com.skyla.assistant.brain
 
 object RomanUrdu {
-    data class Heard(val english: String, val score: Float, val sure: Boolean = true)
+    data class Heard(val english: String, val score: Float, val sure: Boolean = true, val trust: Float = 1f)
 
     private val fixed: List<Pair<String, List<String>>> = listOf(
         "turn on the flashlight" to listOf("torch on karo", "torch on kar do", "torch jalao", "torch jala do", "light jalao", "light jala do", "light on karo", "flashlight on karo", "torch chalao"),
         "turn off the flashlight" to listOf("torch band karo", "torch band kar do", "torch off karo", "torch bujhao", "light band karo", "light bujhao", "light off karo", "flashlight band karo"),
         "what time is it" to listOf("time kya hua hai", "time kya hai", "kya time hua hai", "kitne baje hain", "kitne baje hai", "time batao"),
-        "what is the date" to listOf("aaj kya tareekh hai", "aaj kaun sa din hai", "aaj kya din hai", "aaj ki tareekh"),
+        "what is the date" to listOf("aaj kya tareekh hai", "aaj kaun sa din hai", "aaj kya din hai", "aaj ki tareekh", "aaj date kya hai", "date kya hai"),
         "how much battery" to listOf("battery kitni hai", "battery kitni bachi hai", "battery kitni reh gayi hai", "charging kitni hai", "battery batao"),
         "what's the weather" to listOf("mausam kaisa hai", "aaj mausam kaisa hai", "mausam batao", "mausam ka haal batao"),
         "volume down" to listOf("awaz kam karo", "awaz kam kar do", "awaz ahista karo", "volume kam karo"),
@@ -43,7 +43,7 @@ object RomanUrdu {
         "read my notes" to listOf("mere notes parho", "notes parho", "notes sunao"),
         "what are my reminders" to listOf("mere reminders batao", "reminders batao"),
         "next alarm" to listOf("agla alarm kab hai", "alarm kab ka hai"),
-        "good night" to listOf("shab bakhair", "main sone ja raha hoon", "mein sone laga hoon"),
+        "good night" to listOf("shab bakhair"),
         "stop" to listOf("chup ho jao", "chup karo", "bas karo"),
         "thank you" to listOf("shukriya", "bohat shukriya", "khuda hafiz", "allah hafiz", "theek hai shukriya")
     )
@@ -153,9 +153,19 @@ object RomanUrdu {
 
     private val andKaro = Regex("\\b(?:and|an|in|own) (?=[kcg][aoeu]*[rl])")
 
+    private val story = Regex("\\b(karega|karegi|karenge|kiya|kiye|raha|rahi|rahe|tha|thi|hoon|liya|mujhe|usne|usko|unko)\\b")
+    private val saysOff = Regex("\\b(off|of|band|bund|bandh)\\b")
+    private val saysOn = Regex("\\bon\\b")
+
     fun translate(clean: String, person: (String) -> Float = { 0f }, app: (String) -> Float = { 0f }): Heard? {
-        val text = clean.trim().replace(andKaro, "on ")
-        if (text.length < 5 || text.length > 60) return null
+        val whole = clean.trim().replace(andKaro, "on ")
+        if (whole.length < 4 || whole.length > 160) return null
+        val exact = SoundMatch.sounds(UrduGrammar.trim(whole))
+        val plain = SoundMatch.sounds(whole)
+        fixedSounds.firstOrNull { it.sounds == exact || it.sounds == plain }?.let { return Heard(it.english, 1f) }
+        UrduGrammar.translate(whole, app)?.let { return Heard(it, 0.95f) }
+        val text = UrduGrammar.trim(whole)
+        if (text.length < 5 || text.length > 60 || story.containsMatchIn(text)) return null
         for ((re, out) in typed) re.find(text)?.let { m ->
             var r = out.replace("%1", m.groupValues[1].trim())
             if (m.groupValues.size > 2) r = r.replace("%2", m.groupValues[2].trim())
@@ -166,7 +176,11 @@ object RomanUrdu {
         if (said.length < 4) return null
         val offers = mutableListOf<Heard>()
 
-        rank(said, fixedSounds)?.let {
+        val (label, p) = HeardModel.guess(said) ?: ("" to 0f)
+        val target = label.removePrefix("open ")
+        val usable = label.isNotEmpty() && label != "none" && label != "slot" && (target == label || app(target) >= 0.9f)
+        if (usable && p >= 0.35f) offers.add(Heard(label, 0.66f + 0.2f * p, p >= 0.6f, p))
+        if (label.isEmpty() || (usable && p < 0.35f) || (!usable && p < 0.6f)) rank(said, fixedSounds)?.let {
             if (it.score >= ask(it.sounds)) offers.add(Heard(it.english, it.score, it.score >= act(it.sounds) && it.gap >= 0.05f && (it.score >= 0.9f || !it.english.endsWith("mobile data"))))
         }
         if (said.length >= 12) rank(said, clockSounds)?.let {
@@ -213,6 +227,7 @@ object RomanUrdu {
         }
         val top = offers.maxByOrNull { it.score } ?: return null
         val rival = offers.filter { it.english != top.english }.maxOfOrNull { it.score } ?: 0f
+        if (top.trust < 1f) return top
         return if (top.sure && top.score - rival < 0.02f && !top.english.contains(" to ") && !top.english.startsWith("call")) top.copy(sure = false) else top
     }
 
@@ -226,6 +241,8 @@ object RomanUrdu {
 
     fun take(text: String, first: Cmd?, heard: Heard?): Heard? {
         if (heard == null || CommandParser.parse(heard.english) == first) return null
+        if (heard.english.startsWith("turn on") && saysOff.containsMatchIn(text)) return null
+        if (heard.english.startsWith("turn off") && saysOn.containsMatchIn(text) && !saysOff.containsMatchIn(text)) return null
         val weak = first == null || first is Cmd.WhoWhat || first is Cmd.WebSearch || first is Cmd.Calculate
         return when {
             weak -> heard

@@ -153,14 +153,14 @@ object Brain {
 
     fun saysThanks(raw: String): Boolean {
         val t = CommandParser.clean(raw)
-        return Prefs.romanUrdu && CommandParser.parse(t) == null && RomanUrdu.translate(t)?.let { it.sure && it.english == "thank you" } == true
+        return Prefs.romanUrdu && CommandParser.parse(t) == null && RomanUrdu.translate(t)?.let { it.sure && it.trust >= 0.7f && it.english == "thank you" } == true
     }
 
     fun wouldUnderstand(context: Context, raw: String): Boolean {
         val t = CommandParser.clean(raw)
         if (t.isBlank()) return false
         val c = CommandParser.parse(t)
-        if (urdu(context, t, c)?.sure == true) return true
+        if (urdu(context, t, c)?.let { it.sure && it.trust >= 0.85f } == true) return true
         val words = t.split(" ").size
         if (c is Cmd.WhoWhat) return meaty(c.query) && words in 3..12 && questionStart.containsMatchIn(t)
         if (c is Cmd.WebSearch) return words <= 14 && Regex("^(search|google|look up|find)\\b").containsMatchIn(t)

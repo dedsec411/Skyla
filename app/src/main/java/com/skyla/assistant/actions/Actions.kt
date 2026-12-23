@@ -1017,8 +1017,15 @@ object Actions {
         })
     }
 
+    private fun worldTime(city: String): Reply {
+        val zone = com.skyla.assistant.brain.WorldClock.zone(city) ?: return Reply("I don't know the time zone for $city.")
+        val fmt = SimpleDateFormat("h:mm a, EEEE", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }
+        return Reply("In ${city.split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }} it's ${fmt.format(java.util.Date())}.")
+    }
+
     private fun status(ctx: Context, what: String): Reply {
         val now = Date()
+        if (what.startsWith("clock:")) return worldTime(what.removePrefix("clock:"))
         return when (what) {
             "time" -> Reply("It's ${SimpleDateFormat("h:mm a", Locale.US).format(now)}.")
             "date" -> {

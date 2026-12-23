@@ -262,7 +262,7 @@ object CommandParser {
         val n = Words.normalizeNumbers(t)
         val inSec = if (has(n, "\\bin \\d")) Words.parseDurationSeconds(n) else null
         val clock = if (inSec == null) Words.parseClock(n) else null
-        var body = n.replace(Regex("^(set |create |add |make )?(a |an )?(reminder|remind me|remind)( for me)?( to| that| about| of| for)?\\s*"), "")
+        var body = n.replace(Regex("^(set |create |add |make )?(a |an )?(reminder|remind me|remind)( for me)?( to\\b| that\\b| about\\b| of\\b| for\\b)?\\s*"), "")
         body = stripTime(body)
         body = body.replace(Regex("^(to|that|about|of)\\s+"), "").replace(Regex("\\s+(to|that)$"), "").trim()
         return Cmd.Reminder(body.ifBlank { null }, clock, inSec)
@@ -495,6 +495,7 @@ object CommandParser {
     }
 
     private fun status(t: String): Cmd? {
+        find(t, "^(?:what(?: is|'s|s)? ?(?:the )?(?:current )?time(?: is it)?(?: right now| now)?|time) in ([a-z][a-z .'-]{2,30}?)(?: right now| now)?$")?.let { return Cmd.Status("clock:" + it.groupValues[1].trim()) }
         if (has(t, "(what time|what's the time|whats the time|tell me the time|current time|^time$|time is it|time now|^the time$|what is the time)")) return Cmd.Status("time")
         if (has(t, "(what('s| is) (the |today's |todays )?date|today's date|todays date|what day|which day|^date$|what's today|whats today|what is today|what('s| is) the day)")) return Cmd.Status("date")
         if (has(t, "(battery|charge level|how much charge|percent left|am i charging|is (it|the phone) charging)")) return Cmd.Status("battery")
