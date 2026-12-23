@@ -212,7 +212,7 @@ fun SetupScreen(tick: Int, onDone: () -> Unit) {
         ) {
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CoreOrb(Mode.WAKE, 0f, size = 150.dp)
+                    CoreOrb(Mode.WAKE, size = 150.dp)
                     Spacer(Modifier.height(8.dp))
                     Text("SKYLA", fontFamily = Sky.Orbitron, fontWeight = FontWeight.Black, fontSize = 34.sp, color = Sky.Text, letterSpacing = 8.sp)
                     Text("SYSTEM SETUP", fontFamily = Sky.Orbitron, fontSize = 11.sp, color = Sky.Cyan, letterSpacing = 4.sp)

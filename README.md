@@ -1,3 +1,13 @@
+## What's new in 1.5.0 (build 13)
+
+- Smoother: the background is drawn once, icons and the core move as layers, animation slows when idle and stops when hidden. The accessibility service only listens to other apps while a WhatsApp send is pending. Release builds are now optimised.
+- Better hearing: the recogniser gets enough trailing silence to finish the last word, and contact and app names are matched by sound. Close matches ask "Did you mean".
+- She keeps listening after an answer until you say thanks or go quiet. Turn it off in Settings, Conversation.
+- Calls go through without a yes when the name is a sure match. "Ask before calling" brings the question back. Messages and deletions always ask.
+- Private commands on the lock screen are finished after you unlock, within 60 seconds. The lock screen shows the heard words, the reply and which apps have notifications.
+- In-app tasks only ask before the final or risky tap. Payment and account buttons stay blocked.
+- `installer/` updates a phone in place using the signing key already on the PC.
+
 ## What's new in 1.4.0 (build 12)
 
 - Owner Voice checks the wake word and spoken commands against a locally enrolled profile. Set it up in Settings under Admin.

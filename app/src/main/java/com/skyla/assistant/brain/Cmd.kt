@@ -82,6 +82,8 @@ sealed class Pending {
     data class ReminderText(val at: Long) : Pending()
     class NoteText : Pending()
     class AgentConfirm : Pending()
+    data class OpenConfirm(val key: String, val label: String) : Pending()
+    data class ShareConfirm(val endpoint: String, val cmd: Cmd.InApp) : Pending()
     data class DeleteConfirm(val target: DeleteTarget) : Pending()
     data class CallConfirm(val name: String, val number: String, val video: Boolean? = null) : Pending()
     data class ClickConfirm(val pkg: String, val label: String) : Pending()

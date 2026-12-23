@@ -131,11 +131,28 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
     private val unlockReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             com.skyla.assistant.ui.LockHud.closeAll()
+            val wanted = resumeText
+            val fresh = android.os.SystemClock.elapsedRealtime() - resumeAt < 60_000L
+            resumeText = null
+            if (wanted != null && fresh && !inCall()) {
+                SkylaLog.add("LOCK", "unlocked, finishing the request")
+                handler.postDelayed({
+                    if (!UnlockGate.needsUnlock(this@SkylaService)) {
+                        startConvo()
+                        handleText(wanted)
+                    }
+                }, 450)
+            }
         }
     }
     @Volatile private var turn = 0
     private var inConvo = false
     private var convoScreenWasOff = false
+    private var convoMisses = 0
+    private var followUpTurn = false
+    private var convoEnding = false
+    private var resumeText: String? = null
+    private var resumeAt = 0L
 
     private var wakePrompted = false
     private var wakeTicks = 0
@@ -156,7 +173,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         SkylaLog.add("SERVICE", "started")
         engine.start()
         SkylaVoice.warmUp(this)
-        handler.postDelayed({ SkylaVoice.prewarm(this, Persona.instant) }, 2500)
+        handler.postDelayed({ SkylaVoice.prewarm(this, Persona.instant) }, 12_000)
         overlay = SkylaOverlay(this, lifecycleScope)
         try {
             tone = ToneGenerator(AudioManager.STREAM_MUSIC, 45)
@@ -227,6 +244,8 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         if (VoiceEnrollment.active && intent?.action != ACTION_STOP) return START_STICKY
         when (intent?.action) {
             ACTION_LISTEN -> {
+                followUpTurn = false
+                resumeText = null
                 com.skyla.assistant.core.Armour.listenRequested(this)
                 if (inCall()) return START_STICKY
                 Actions.cancelDeferred()
@@ -275,6 +294,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             }
             ACTION_TEXT -> intent.getStringExtra(EXTRA_TEXT)?.let {
                 ArmourAudio.release()
+                followUpTurn = false
                 handleText(it)
             }
             ACTION_INJECT -> if (com.skyla.assistant.BuildConfig.DEBUG) intent.getStringExtra(EXTRA_TEXT)?.let { path ->
@@ -296,6 +316,9 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
 
     private fun cancelSession() {
         turn++
+        resumeText = null
+        followUpTurn = false
+        convoEnding = false
         inConvo = false
         brainJob?.cancel()
         com.skyla.assistant.actions.AppAgent.stop()
@@ -446,6 +469,9 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         brainJob?.cancel()
         SkylaVoice.interrupt()
         SkylaLog.add("WAKE", "wake detected")
+        followUpTurn = false
+        convoEnding = false
+        resumeText = null
         startConvo()
         feedback()
         startListeningUi()
@@ -461,6 +487,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         if (!inConvo) {
             val pm = getSystemService(PowerManager::class.java)
             convoScreenWasOff = pm?.isInteractive == false
+            convoMisses = 0
             SkylaLog.add("CONVO", "start" + if (convoScreenWasOff) " (screen was off)" else "")
         }
         inConvo = true
@@ -495,8 +522,10 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
     }
 
     private val dismissal = Regex(
-        "^((ok(ay)?|alright|all right|cool|great|nice|perfect|good|awesome|thanks?( you)?( so much| a lot)?|thank you( so much| very much)?|that'?s (all|it|everything|enough|all for now)|that will be all|bye( bye)?|goodbye|good bye|see (you|ya)( later)?|never ?mind|nothing( else)?|no(pe)?( thanks?| thank you)?|i'?m (done|good|fine)|all done|we'?re done|done|end|skyla|skyler)[ ,.!?]*(and )?)+$"
+        "^((ok(ay)?|alright|all right|cool|great|nice|perfect|good|awesome|thanks?( you)?( so much| a lot)?|thank you( so much| very much)?|that'?s (all|it|everything|enough|all for now)|that will be all|bye( bye)?|goodbye|good bye|see (you|ya)( later)?|never ?mind|nothing( else)?|no(pe)?( thanks?| thank you)?|i'?m (done|good|fine)|all done|we'?re done|done|end|stop listening|go to sleep|skyla|skyler)[ ,.!?]*(and )?)+$"
     )
+
+    private val farewell = Regex("[ ,.!]*\\b(thanks?( you)?( so much)?|thank you|that'?s (all|it|everything)|bye( bye)?|goodbye)[ .!]*$")
 
     private fun beginCommand(quiet: Boolean = false) {
         turn++
@@ -591,8 +620,24 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         SkylaState.set(Mode.THINKING)
         overlay?.show()
         val low = raw.lowercase().trim().replace(Regex("^(hey |ok |okay )?(skyla|skyler)[, ]*"), "").trim()
+        if (inConvo && followUpTurn && !Brain.hasPending() && low.isNotEmpty() && !dismissal.matches(low)) {
+            val ending = farewell.find(low)
+            if (ending != null && !Brain.wouldUnderstand(low.removeRange(ending.range))) {
+                SkylaLog.add("CONVO", "dismissed")
+                convoEnding = true
+                respond(Reply(Persona.bye(low.contains("thank"))), myTurn)
+                return
+            }
+            if (!Brain.wouldUnderstand(low)) {
+                SkylaLog.add("CONVO", "ignored background speech")
+                SkylaState.reply("")
+                endConvo(myTurn, 0, "nothing for me")
+                return
+            }
+        }
         if (inConvo && !Brain.hasPending() && low.isNotEmpty() && dismissal.matches(low)) {
             SkylaLog.add("CONVO", "dismissed")
+            convoEnding = true
             respond(Reply(Persona.bye(low.contains("thank"))), myTurn)
             return
         }
@@ -611,6 +656,10 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             if (!startedLocked && UnlockGate.needsUnlock(this@SkylaService)) {
                 cancelSession()
                 return@launch
+            }
+            Brain.takeAfterUnlock()?.let {
+                resumeText = it
+                resumeAt = android.os.SystemClock.elapsedRealtime()
             }
             reply.pending?.let { Brain.setPending(it) }
             respond(reply, myTurn)
@@ -643,14 +692,41 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
 
     private fun after(reply: Reply, myTurn: Int) {
         runPost(reply)
-        // Only a direct question (missing details, approval or a wake-only prompt)
-        // may open another command window. All completed tasks return to standby.
         if (reply.expectReply) {
             handler.postDelayed({ if (myTurn == turn) beginCommand(quiet = true) }, 120)
             return
         }
         if (Brain.lastCommand() == com.skyla.assistant.brain.Cmd.Control("wake_off")) refreshNotification()
-        endConvo(myTurn, if (reply.post != null) 500L else 0L, "turn complete")
+        if (resumeText != null) {
+            convoScreenWasOff = false
+            endConvo(myTurn, 0, "waiting for unlock")
+            com.skyla.assistant.ui.LockHud.askUnlock(this)
+            return
+        }
+        if (convoEnding) {
+            convoEnding = false
+            endConvo(myTurn, 150, "user said bye")
+            return
+        }
+        if (Brain.understood) convoMisses = 0 else convoMisses++
+        followUpTurn = true
+        when {
+            !Prefs.keepTalking || !inConvo -> endConvo(myTurn, if (reply.post != null) 500L else 0L, "turn complete")
+            leavesSkyla(Brain.lastCommand()) -> endConvo(myTurn, 800, "opened something")
+            convoMisses >= 2 -> endConvo(myTurn, 200, "two misses")
+            else -> handler.postDelayed({ if (myTurn == turn && inConvo) beginCommand(quiet = true) }, 200)
+        }
+    }
+
+    private fun leavesSkyla(c: com.skyla.assistant.brain.Cmd?): Boolean = when (c) {
+        is com.skyla.assistant.brain.Cmd.OpenApp, is com.skyla.assistant.brain.Cmd.YouTube, is com.skyla.assistant.brain.Cmd.Navigate,
+        is com.skyla.assistant.brain.Cmd.Camera, is com.skyla.assistant.brain.Cmd.OpenSettings, is com.skyla.assistant.brain.Cmd.WebSearch,
+        is com.skyla.assistant.brain.Cmd.Call, is com.skyla.assistant.brain.Cmd.WaCall, is com.skyla.assistant.brain.Cmd.PlayMusic,
+        is com.skyla.assistant.brain.Cmd.InApp, is com.skyla.assistant.brain.Cmd.WhatsApp -> true
+        is com.skyla.assistant.brain.Cmd.Media -> c.op == "play"
+        is com.skyla.assistant.brain.Cmd.Global -> true
+        is com.skyla.assistant.brain.Cmd.Control -> c.what in setOf("quiet", "wake_off", "settings")
+        else -> false
     }
 
     private fun speakOnly(text: String) {

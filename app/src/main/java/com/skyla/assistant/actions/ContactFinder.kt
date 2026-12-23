@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
-import com.skyla.assistant.brain.Words
+import com.skyla.assistant.brain.SoundMatch
 import com.skyla.assistant.core.Prefs
 
 data class ContactHit(val name: String, val number: String, val score: Float)
@@ -30,7 +30,19 @@ object ContactFinder {
 
     private data class Row(val name: String, val number: String, val type: Int, val primary: Boolean)
 
+    @Volatile private var kept: List<Row> = emptyList()
+    @Volatile private var keptAt = 0L
+
     private fun rows(context: Context): List<Row> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (kept.isNotEmpty() && now - keptAt < 60_000L) return kept
+        return load(context).also {
+            kept = it
+            keptAt = now
+        }
+    }
+
+    private fun load(context: Context): List<Row> {
         val out = mutableListOf<Row>()
         val proj = arrayOf(
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
@@ -50,37 +62,12 @@ object ContactFinder {
 
     private fun scoreName(query: String, name: String): Float {
         val q = query.lowercase().trim().removePrefix("my ").trim()
-        val n = name.lowercase()
         if (q.isEmpty()) return 0f
-        val qs = Words.squash(q)
-        val ns = Words.squash(n)
-        if (qs == ns) return 1f
-        val nTokens = n.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        val best = SoundMatch.name(q, name)
+        val nTokens = name.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
         val qTokens = q.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
-        var best = Words.similarity(qs, ns) * 0.9f
-        for (fam in family.values) {
-            if (qTokens.any { it in fam } && nTokens.any { it in fam }) best = maxOf(best, 0.97f)
-        }
-        if (nTokens.isNotEmpty() && qTokens.isNotEmpty()) {
-            var matched = 0f
-            for (qt in qTokens) {
-                var tokBest = 0f
-                for (nt in nTokens) {
-                    val s = when {
-                        qt == nt -> 1f
-                        nt.startsWith(qt) && qt.length >= 3 -> 0.9f
-                        Words.soundKey(qt) == Words.soundKey(nt) && qt.length >= 3 -> 0.82f
-                        else -> Words.similarity(qt, nt)
-                    }
-                    tokBest = maxOf(tokBest, s)
-                }
-                matched += tokBest
-            }
-            val tokenScore = matched / qTokens.size
-            val coverage = qTokens.size.toFloat() / nTokens.size
-            best = maxOf(best, tokenScore * (0.85f + 0.15f * coverage.coerceAtMost(1f)))
-        }
-        return best
+        val related = family.values.any { fam -> qTokens.any { it in fam } && nTokens.any { it in fam } }
+        return if (related) maxOf(best, 0.97f) else best
     }
 
     fun find(context: Context, query: String): List<ContactHit> {
@@ -93,7 +80,7 @@ object ContactFinder {
         val hits = byName.map { (name, list) ->
             val best = list.sortedWith(compareByDescending<Row> { it.primary }.thenBy { if (it.type == ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE) 0 else 1 }).first()
             ContactHit(name, best.number, scoreName(q, name))
-        }.filter { it.score >= 0.68f }.sortedByDescending { it.score }
+        }.filter { it.score >= SoundMatch.MAYBE }.sortedByDescending { it.score }
         return hits.take(3)
     }
 
@@ -108,7 +95,7 @@ object ContactFinder {
         var bestBody: String? = null
         for (n in minOf(3, words.size) downTo 1) {
             val name = words.take(n).joinToString(" ")
-            val hit = best(context, name) ?: continue
+            val hit = best(context, name)?.takeIf { it.score >= 0.68f } ?: continue
             val adj = hit.score + n * 0.01f
             if (bestHit == null || adj > bestHit.score + 0.03f) {
                 bestHit = hit.copy(score = adj)

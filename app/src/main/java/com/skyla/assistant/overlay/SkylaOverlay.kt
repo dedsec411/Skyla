@@ -118,7 +118,7 @@ class SkylaOverlay(private val ctx: Context, private val scope: CoroutineScope) 
     private fun update(s: SkylaStatus) {
         val t = label ?: return
         orb?.mode = s.mode
-        orb?.level = s.level
+        orb?.level = SkylaState.levels.value
         t.text = when (s.mode) {
             Mode.LISTENING -> s.heard.ifBlank { "Listening..." }
             Mode.THINKING -> if (s.heard.isNotBlank()) "“${s.heard}”" else "Thinking..."

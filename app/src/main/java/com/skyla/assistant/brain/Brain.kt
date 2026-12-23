@@ -12,6 +12,11 @@ import com.skyla.assistant.ui.UnlockGate
 object Brain {
     @Volatile private var pending: Pending? = null
     @Volatile private var lastCmd: Cmd? = null
+    @Volatile var understood = true
+        private set
+    @Volatile private var afterUnlock: String? = null
+
+    fun takeAfterUnlock(): String? = afterUnlock.also { afterUnlock = null }
 
 
     fun lastCommand(): Cmd? = lastCmd
@@ -32,6 +37,8 @@ object Brain {
 
     fun handle(context: Context, raw: String, followUp: Pending?, active: () -> Boolean): Reply {
         lastCmd = null
+        understood = true
+        afterUnlock = null
         val r = try {
             handleInner(context, raw, followUp, active)
         } catch (t: Throwable) {
@@ -53,9 +60,22 @@ object Brain {
             resolve(context, followUp, text, raw)?.let { return it }
         }
         if (text.isBlank()) return if (raw.isBlank()) Reply(Persona.didntCatch()) else Reply(Persona.wakeReply(), expectReply = true)
-        val parsed = CommandParser.parse(text)
-        if (UnlockGate.needsUnlock(context) && !CommandPolicy.allowedWhileLocked(parsed)) return CommandPolicy.unlockRequired()
-        val cmd = resolveAppTask(context, text, parsed.takeUnless { it is Cmd.WhoWhat && !meaty(it.query) })
+        var parsed = CommandParser.parse(text)
+        if (UnlockGate.needsUnlock(context) && !CommandPolicy.allowedWhileLocked(parsed)) {
+            if (parsed == null && !looksLikeQuestion(text) && SoundMatch.repairs(text).none { CommandParser.parse(it) != null }) {
+                understood = false
+                return Reply(Persona.notACommand(text))
+            }
+            afterUnlock = raw
+            return Reply("Unlock your phone and I'll do it.")
+        }
+        if (parsed == null || parsed is Cmd.WhoWhat || parsed is Cmd.WebSearch || parsed is Cmd.OpenApp) {
+            repaired(context, text, parsed)?.let {
+                SkylaLog.add("CMD", "matched by sound")
+                parsed = it
+            }
+        }
+        val cmd = resolveAppTask(context, text, parsed.takeUnless { it is Cmd.WhoWhat && !meaty((it as Cmd.WhoWhat).query) })
         lastCmd = cmd
         val online = Net.isOnline(context)
         val aiReady = (cmd == null || cmd.conversational) && !UnlockGate.needsUnlock(context) && OnlineBrain.ready(context)
@@ -78,6 +98,7 @@ object Brain {
         if (!active()) return Reply("")
         if (cmd != null) return Actions.execute(context, cmd)
         if (!looksLikeQuestion(text)) {
+            understood = false
             return Reply(Persona.notACommand(text))
         }
         if (UnlockGate.needsUnlock(context)) return CommandPolicy.unlockRequired()
@@ -91,7 +112,34 @@ object Brain {
             if (ans != null) return Reply(ans)
             return Actions.execute(context, Cmd.WebSearch(text)).copy(say = "I'm not sure, so let me search that for you!")
         }
+        understood = false
         return Reply(Persona.offlineUnknown())
+    }
+
+    private fun repaired(context: Context, text: String, first: Cmd?): Cmd? {
+        fun score(c: Cmd?): Float = when (c) {
+            is Cmd.Call -> ContactFinder.best(context, c.who)?.score ?: 0f
+            is Cmd.WaCall -> ContactFinder.best(context, c.who)?.score ?: 0f
+            is Cmd.Sms -> if (c.combined) 0f else ContactFinder.best(context, c.who)?.score ?: 0f
+            is Cmd.WhatsApp -> if (c.combined) 0f else ContactFinder.best(context, c.who)?.score ?: 0f
+            is Cmd.OpenApp -> com.skyla.assistant.actions.AppIndex.ranked(context, c.name)?.second ?: 0f
+            else -> 0f
+        }
+        val base = score(first)
+        val best = SoundMatch.repairs(text).mapNotNull { CommandParser.parse(it) }.map { it to score(it) }.maxByOrNull { it.second } ?: return null
+        return best.first.takeIf { best.second >= 0.62f && best.second > base + 0.05f }
+    }
+
+    fun wouldUnderstand(raw: String): Boolean {
+        val t = CommandParser.clean(raw)
+        if (t.isBlank()) return false
+        val c = CommandParser.parse(t)
+        val words = t.split(" ").size
+        if (c is Cmd.WhoWhat) return meaty(c.query) && words in 3..12 && questionStart.containsMatchIn(t)
+        if (c is Cmd.WebSearch) return words <= 14 && Regex("^(search|google|look up|find)\\b").containsMatchIn(t)
+        if (c != null) return true
+        if (SoundMatch.repairs(t).any { CommandParser.parse(it) != null } && words <= 5) return true
+        return questionStart.containsMatchIn(t) && words in 3..14 && meaty(t)
     }
 
     private fun resolveAppTask(context: Context, text: String, cmd: Cmd?): Cmd? {
@@ -157,8 +205,21 @@ object Brain {
                 com.skyla.assistant.actions.AppAgent.confirmation?.complete(isYes)
                 Reply("")
             }
+            is Pending.OpenConfirm -> when {
+                isYes -> Actions.openConfirmed(context, p)
+                isNo -> Reply("Okay, my mistake. Say it once more?")
+                else -> null
+            }
+            is Pending.ShareConfirm -> if (isYes) Actions.shareConfirmed(context, p) else Reply("Okay, I'll leave that off.")
             is Pending.DeleteConfirm -> if (isYes) Actions.deleteConfirmed(context, p.target) else Reply("Nothing was deleted.")
-            is Pending.CallConfirm -> if (isYes) Actions.placeConfirmedCall(context, p) else Reply("I won't call.")
+            is Pending.CallConfirm -> when {
+                isYes -> Actions.placeConfirmedCall(context, p)
+                isNo -> Reply("Okay, I won't call.")
+                else -> when (CommandParser.parse(text)) {
+                    is Cmd.Call, is Cmd.WaCall -> null
+                    else -> Reply("I won't call.")
+                }
+            }
             is Pending.ClickConfirm -> if (isYes) Actions.clickConfirmed(p) else Reply("Cancelled.")
             is Pending.SmsConfirm -> when {
                 isYes -> Actions.sendSms(context, p.name, p.number, p.body)

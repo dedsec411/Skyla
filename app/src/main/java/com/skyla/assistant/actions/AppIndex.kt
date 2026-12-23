@@ -7,6 +7,7 @@ import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Telephony
+import com.skyla.assistant.brain.SoundMatch
 import com.skyla.assistant.brain.Words
 import com.skyla.assistant.core.Prefs
 
@@ -59,7 +60,7 @@ object AppIndex {
 
     fun all(context: Context, force: Boolean = false): List<AppEntry> {
         val now = System.currentTimeMillis()
-        if (!force && cache.isNotEmpty() && now - loadedAt < 60_000) return cache
+        if (!force && cache.isNotEmpty() && now - loadedAt < 30 * 60_000L) return cache
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val list: List<ResolveInfo> = pm.queryIntentActivities(intent, 0)
@@ -72,8 +73,12 @@ object AppIndex {
         return cache
     }
 
+    private val _changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val changes: kotlinx.coroutines.flow.StateFlow<Int> = _changes
+
     fun invalidate() {
         loadedAt = 0
+        _changes.value++
     }
 
     fun visible(context: Context): List<AppEntry> {
@@ -81,7 +86,9 @@ object AppIndex {
         return all(context).filter { it.key !in hidden && it.pkg !in hidden }
     }
 
-    fun match(context: Context, query: String): AppEntry? {
+    fun match(context: Context, query: String): AppEntry? = ranked(context, query)?.first
+
+    fun ranked(context: Context, query: String): Pair<AppEntry, Float>? {
         val apps = all(context)
         val q = query.lowercase().trim().removePrefix("the ").removeSuffix(" app").trim()
         if (q.isBlank()) return null
@@ -108,13 +115,14 @@ object AppIndex {
                 } + bonus
                 if (s > score) score = s
             }
+            score = maxOf(score, SoundMatch.name(q, label))
             if (qs.contains(ls) && ls.length >= 4) score = maxOf(score, 0.82f)
             if (score > bestScore) {
                 bestScore = score
                 best = app
             }
         }
-        return if (bestScore >= 0.62f) best else null
+        return best?.takeIf { bestScore >= 0.62f }?.let { it to bestScore }
     }
 
     fun launchIntent(context: Context, app: AppEntry): Intent {

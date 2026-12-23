@@ -44,6 +44,7 @@ import com.skyla.assistant.brain.Calc
 import com.skyla.assistant.brain.ClockTime
 import com.skyla.assistant.brain.Cmd
 import com.skyla.assistant.brain.CommandPolicy
+import com.skyla.assistant.brain.SoundMatch
 import com.skyla.assistant.brain.DeleteTarget
 import com.skyla.assistant.brain.Pending
 import com.skyla.assistant.brain.Persona
@@ -255,18 +256,12 @@ object Actions {
         if (n in setOf("camera", "the camera")) return camera(ctx, false, false)
         if (n in setOf("skyla", "your settings")) return control(ctx, "settings")
         if (n in setOf("settings", "phone settings")) return openSettings(ctx, "")
-        val app = AppIndex.match(ctx, n)
-        if (app != null) {
+        val hit = AppIndex.ranked(ctx, n) ?: AppIndex.all(ctx, force = true).let { AppIndex.ranked(ctx, n) }
+        if (hit != null) {
+            val (app, score) = hit
+            if (score < 0.74f) return Reply("Did you mean ${app.label}?", expectReply = true, pending = Pending.OpenConfirm(app.key, app.label))
             start(ctx, AppIndex.launchIntent(ctx, app))
             return Reply("Opening ${app.label}!")
-        }
-        val fresh = AppIndex.all(ctx, force = true)
-        if (fresh.isNotEmpty()) {
-            val again = AppIndex.match(ctx, n)
-            if (again != null) {
-                start(ctx, AppIndex.launchIntent(ctx, again))
-                return Reply("Opening ${again.label}!")
-            }
         }
         if (Net.isOnline(ctx)) {
             return Reply("I don't see $name on your phone. Let me open the Play Store so you can grab it!", post = {
@@ -276,10 +271,16 @@ object Actions {
         return Reply("Hmm, I couldn't find an app called $name.")
     }
 
+    fun openConfirmed(ctx: Context, p: Pending.OpenConfirm): Reply {
+        val app = AppIndex.all(ctx).firstOrNull { it.key == p.key } ?: return Reply("I can't find ${p.label} any more.")
+        start(ctx, AppIndex.launchIntent(ctx, app))
+        return Reply("Opening ${app.label}!")
+    }
+
     private fun pickContact(ctx: Context, who: String, action: String, body: String?): Any {
         val hits = ContactFinder.find(ctx, who)
         if (hits.isEmpty()) return Reply("I couldn't find $who in your contacts. Try saying their full name?")
-        if (hits.size > 1 && hits[0].score - hits[1].score < 0.04f && hits[0].name != hits[1].name) {
+        if (hits.size > 1 && hits[0].score - hits[1].score < SoundMatch.GAP && hits[0].name != hits[1].name) {
             val options = hits.take(2).map { it.name to it.number }
             return Reply(
                 "Did you mean ${options[0].first} or ${options[1].first}?",
@@ -297,8 +298,12 @@ object Actions {
         val r = pickContact(ctx, who, if (video) "wavideo" else "wacall", null)
         if (r is Reply) return r
         val hit = r as ContactHit
-        return confirmCall(hit.name, hit.number, video)
+        return callNow(ctx, hit, video)
     }
+
+    private fun callNow(ctx: Context, hit: ContactHit, video: Boolean?): Reply =
+        if (!Prefs.confirmCalls && hit.score >= SoundMatch.SURE) placeConfirmedCall(ctx, Pending.CallConfirm(hit.name, hit.number, video))
+        else confirmCall(hit.name, hit.number, video)
 
     fun confirmCall(name: String, number: String, video: Boolean? = null): Reply {
         val kind = when (video) {
@@ -306,7 +311,7 @@ object Actions {
             true -> "Make a WhatsApp video call to"
             false -> "Make a WhatsApp voice call to"
         }
-        return Reply("$kind $name, number ending in ${number.takeLast(4)}? Say yes to confirm.",
+        return Reply("$kind $name?",
             expectReply = true, pending = Pending.CallConfirm(name, number, video))
     }
 
@@ -366,9 +371,18 @@ object Actions {
             if (!cmd.goal.contains(" saying ")) return Reply("What should I say to ${m.groupValues[1]}?", expectReply = true, pending = Pending.InAppBody(cmd.app, cmd.goal))
         }
         val endpoint = Prefs.aiBaseUrl
-        if (!Prefs.canShareScreen(endpoint)) return Reply("To work inside apps, enable screen sharing for this provider in Skyla settings.")
+        if (!Prefs.canShareScreen(endpoint)) return Reply(
+            "To work inside apps I send the text on that screen to your AI provider. Is that okay?",
+            expectReply = true, pending = Pending.ShareConfirm(endpoint, cmd)
+        )
         SkylaLog.add("AGENT", "starting approved app task")
         return Reply("On it! Doing that in ${app.label}.", post = { AppAgent.start(ctx, app, cmd.goal, endpoint) })
+    }
+
+    fun shareConfirmed(ctx: Context, p: Pending.ShareConfirm): Reply {
+        if (Prefs.aiBaseUrl != p.endpoint) return Reply("Your AI provider changed, so I left it off.")
+        Prefs.shareScreen = true
+        return inApp(ctx, p.cmd)
     }
 
     fun call(ctx: Context, who: String): Reply {
@@ -378,7 +392,7 @@ object Actions {
         val r = pickContact(ctx, who, "call", null)
         if (r is Reply) return r
         val hit = r as ContactHit
-        return confirmCall(hit.name, hit.number)
+        return callNow(ctx, hit, null)
     }
 
     private fun dial(ctx: Context, name: String, number: String): Reply {

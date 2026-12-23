@@ -151,7 +151,6 @@ class ListenEngine(context: Context, private val listener: Listener) {
         if (running) return
         running = true
         thread = Thread({ loop() }, "skyla-ears").apply {
-            priority = Thread.MAX_PRIORITY
             start()
         }
     }
@@ -384,9 +383,15 @@ class ListenEngine(context: Context, private val listener: Listener) {
         var verificationReported = false
         var routeMisses = 0
         var ownerOnly = false
+        var nice = 99
         while (running) {
             val session = generation
             val ph = synchronized(this) { phase }
+            val wanted = if (ph == Phase.COMMAND) -8 else 0
+            if (wanted != nice) {
+                runCatching { android.os.Process.setThreadPriority(wanted) }
+                nice = wanted
+            }
             if (session != captureGeneration) {
                 lastInput = -1
                 verificationReported = false
@@ -673,7 +678,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     val done = wakeOnly || settled || (!speechSeen && now - lastVoice >= wait) || elapsed >= 20_000
                     if (done) {
                         if (!advance(session, Phase.PAUSED)) continue
-                        if (!tailPadded) s.acceptWaveform(FloatArray(SAMPLE_RATE / 2), SAMPLE_RATE)
+                        if (!tailPadded) s.acceptWaveform(decoderTail, SAMPLE_RATE)
                         s.inputFinished()
                         while (a.isReady(s)) a.decode(s)
                         val fin = if (elapsed >= 20_000 && !settled) "" else a.getResult(s).text.trim()

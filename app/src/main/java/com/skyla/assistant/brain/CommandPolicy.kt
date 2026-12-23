@@ -10,5 +10,5 @@ object CommandPolicy {
         else -> false
     }
 
-    fun unlockRequired() = Reply("Please unlock your phone and ask again.")
+    fun unlockRequired() = Reply("Unlock your phone and ask me again.")
 }

@@ -10,6 +10,15 @@ class SkylaApp : Application() {
         instance = this
         Prefs.init(this)
         Notifs.createChannels(this)
+        val packages = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) = com.skyla.assistant.actions.AppIndex.invalidate()
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, packages, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_PACKAGE_ADDED)
+            addAction(android.content.Intent.ACTION_PACKAGE_REMOVED)
+            addAction(android.content.Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         if (BuildConfig.DEBUG) {
             try {
                 getExternalFilesDir("tests")

@@ -98,7 +98,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private val greyMatrix = ColorMatrix().apply { setToSaturation(0.18f) }
+internal val greyMatrix = ColorMatrix().apply { setToSaturation(0.18f) }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -121,7 +121,7 @@ fun OrbitStack(
     val n = layers.size
     if (n == 0) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CoreOrb(status.mode, status.level, size = 190.dp, launcher = true)
+            CoreOrb(status.mode, size = 190.dp, launcher = true)
         }
         return
     }
@@ -278,17 +278,18 @@ fun OrbitStack(
                     }
                 }
         ) {
+            val layerNames = remember(layers) { layers.map { it.name.replace(Regex(" \\d+$"), "") }.distinct() }
             layers.forEachIndexed { i, layer ->
-                val d = depthOf(i)
-                if (d > 2.9f) return@forEachIndexed
-                val front = d < 0.5f
+                val band by remember(i, n) { derivedStateOf { depthBand(i, pos.value, n) } }
+                if (band >= 6) return@forEachIndexed
+                val front = band < 1
                 val m = layer.apps.size.coerceAtLeast(1)
                 val iconPx = if (m > 10) iconBase * 0.88f else iconBase
                 val iconDp = with(density) { iconPx.toDp() }
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .zIndex(-d)
+                        .zIndex(-band.toFloat())
                         .graphicsLayer { alpha = plate(depthOf(i)).al }
                 ) {
                     Canvas(Modifier.fillMaxSize()) {
@@ -302,19 +303,6 @@ fun OrbitStack(
                             )
                             drawCircle(Sky.Electric.copy(alpha = 0.55f), rr, c, style = Stroke(2.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 9f))))
                             drawCircle(Sky.Copper.copy(alpha = 0.35f), rr * 1.13f, c, style = Stroke(1.2f))
-                            val spin = (angles[layer.name] ?: 0f) + drift()
-                            for (k in 0 until 36) {
-                                val a = Math.toRadians(k * 10.0 + spin * 0.5)
-                                val long = k % 3 == 0
-                                val r1 = rr * 1.10f
-                                val r2 = rr * (if (long) 1.16f else 1.13f)
-                                drawLine(
-                                    (if (long) Sky.CopperHi else Sky.Steel).copy(alpha = if (long) 0.7f else 0.35f),
-                                    Offset(c.x + (r1 * cos(a)).toFloat(), c.y + (r1 * sin(a)).toFloat()),
-                                    Offset(c.x + (r2 * cos(a)).toFloat(), c.y + (r2 * sin(a)).toFloat()),
-                                    strokeWidth = if (long) 3f else 1.6f, cap = StrokeCap.Round
-                                )
-                            }
                         } else {
                             val rx = r * pl.rx
                             val ry = r * pl.ry
@@ -329,6 +317,27 @@ fun OrbitStack(
                             )
                         }
                     }
+                    if (front) Canvas(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            transformOrigin = TransformOrigin(cx / size.width.coerceAtLeast(1f), geometry.y(depthOf(i)) / size.height.coerceAtLeast(1f))
+                            rotationZ = ((angles[layer.name] ?: 0f) + drift()) * 0.5f
+                        }
+                    ) {
+                        val c = Offset(cx, geometry.y(depthOf(i)))
+                        val rr = r * plate(depthOf(i)).rx
+                        for (k in 0 until 36) {
+                            val a = Math.toRadians(k * 10.0)
+                            val long = k % 3 == 0
+                            val r1 = rr * 1.10f
+                            val r2 = rr * (if (long) 1.16f else 1.13f)
+                            drawLine(
+                                (if (long) Sky.CopperHi else Sky.Steel).copy(alpha = if (long) 0.7f else 0.35f),
+                                Offset(c.x + (r1 * cos(a)).toFloat(), c.y + (r1 * sin(a)).toFloat()),
+                                Offset(c.x + (r2 * cos(a)).toFloat(), c.y + (r2 * sin(a)).toFloat()),
+                                strokeWidth = if (long) 3f else 1.6f, cap = StrokeCap.Round
+                            )
+                        }
+                    }
                     layer.apps.forEachIndexed { j, app ->
                         fun ang(): Double {
                             val base = (angles[layer.name] ?: 0f) + drift() * (if (i == active) 1f else 0.6f)
@@ -338,15 +347,15 @@ fun OrbitStack(
                             app = app,
                             iconSize = iconDp,
                             front = front,
-                            layerNames = layers.map { it.name.replace(Regex(" \\d+$"), "") }.distinct(),
+                            layerNames = layerNames,
                             onSelectLayer = { select(i) },
                             onMoved = onLayoutChanged,
                             position = {
                                 val pl = plate(depthOf(i))
                                 val a = ang()
-                                IntOffset(
-                                    (cx + r * pl.rx * cos(a) - iconPx / 2).roundToInt(),
-                                    (geometry.y(depthOf(i)) + r * pl.ry * sin(a) - iconPx / 2).roundToInt()
+                                Offset(
+                                    (cx + r * pl.rx * cos(a) - iconPx / 2).toFloat(),
+                                    (geometry.y(depthOf(i)) + r * pl.ry * sin(a) - iconPx / 2).toFloat()
                                 )
                             },
                             tappable = { depthOf(i) < 0.5f || sin(ang()) > -0.3 },
@@ -379,7 +388,7 @@ fun OrbitStack(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                CoreOrb(status.mode, status.level, size = coreDp, launcher = true)
+                CoreOrb(status.mode, size = coreDp, launcher = true)
             }
             LayerDots(
                 names = layers.map { it.name },
@@ -403,7 +412,7 @@ private fun LayerIcon(
     layerNames: List<String>,
     onSelectLayer: () -> Unit,
     onMoved: () -> Unit,
-    position: () -> IntOffset,
+    position: () -> Offset,
     tappable: () -> Boolean = { true },
     look: () -> Pair<Float, Float> = { 1f to 1f }
 ) {
@@ -411,12 +420,14 @@ private fun LayerIcon(
     val canTap by remember { derivedStateOf { tapRule.value() } }
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
-    val icon = rememberAppIcon(app)
+    val icon = rememberAppIcon(app, if (front) IconLook.NORMAL else IconLook.GREY)
     Box(
         Modifier
-            .offset { position() }
             .size(iconSize)
             .graphicsLayer {
+                val at = position()
+                translationX = at.x
+                translationY = at.y
                 val (sc, fa) = look()
                 scaleX = sc
                 scaleY = sc
@@ -455,8 +466,7 @@ private fun LayerIcon(
         ) {
             if (icon != null) {
                 Image(
-                    icon, app.label, Modifier.fillMaxSize(),
-                    colorFilter = if (front) null else ColorFilter.colorMatrix(greyMatrix)
+                    icon, app.label, Modifier.fillMaxSize()
                 )
             }
         }
@@ -529,4 +539,11 @@ private fun plate(d: Float): Plate {
         }
     }
     return plateKeys.last().second
+}
+
+private fun depthBand(i: Int, pos: Float, n: Int): Int {
+    var d = (i - pos) % n
+    if (d < 0) d += n
+    if (d > n - 1) d -= n
+    return if (d > 2.9f) 6 else floor(d * 2f).toInt()
 }

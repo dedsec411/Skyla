@@ -275,6 +275,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Prefs.skylaLock = it
                     if (!it) com.skyla.assistant.ui.LockHud.closeAll()
                 }
+                var lockNotes by remember { mutableStateOf(Prefs.lockNotes) }
+                ToggleRow("Show who's new", "Shows app names and a count on the lock screen, never the message text.", lockNotes) { lockNotes = it; Prefs.lockNotes = it }
             }
 
             VoiceAdmin(ownerVoice) { ownerVoice = it }
@@ -295,6 +297,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Text("Fewer false alarms", fontFamily = Sky.Rajdhani, fontSize = 13.sp, color = Sky.TextDim, modifier = Modifier.weight(1f))
                     Text("Hears you easier", fontFamily = Sky.Rajdhani, fontSize = 13.sp, color = Sky.TextDim)
                 }
+            }
+
+            Section("CONVERSATION") {
+                var talk by remember { mutableStateOf(Prefs.keepTalking) }
+                var askCall by remember { mutableStateOf(Prefs.confirmCalls) }
+                ToggleRow("Keep talking", "After each answer I keep listening until you say thanks, go quiet or open an app.", talk) { talk = it; Prefs.keepTalking = it }
+                ToggleRow("Ask before calling", "Off: I call straight away when I'm sure of the name. I always check when I'm not.", askCall) { askCall = it; Prefs.confirmCalls = it }
             }
 
             Section("LISTENING") {
@@ -516,7 +525,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ToggleRow("HUD icons", "Tint every app icon in my colors. Off shows original icons.", hud) { hud = it; Prefs.hudIcons = it }
                 ToggleRow("Floating HUD over apps", "Shows me at the top of the screen when you call me inside apps.", overlay) { overlay = it; Prefs.overlayEnabled = it }
                 ToggleRow("Haptic pulse on wake", "", haptics) { haptics = it; Prefs.haptics = it }
-                Text("Skyla asks before sending a message or placing a call. Say yes to confirm.",
+                Text("Skyla always asks before sending a message. Say yes to confirm.",
                     fontFamily = Sky.Rajdhani, fontSize = 15.sp, color = Sky.Ice)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

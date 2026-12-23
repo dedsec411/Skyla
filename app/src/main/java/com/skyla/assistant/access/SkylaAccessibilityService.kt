@@ -21,6 +21,10 @@ class SkylaAccessibilityService : AccessibilityService() {
         @Volatile var instance: SkylaAccessibilityService? = null
             private set
         @Volatile var pendingWhatsAppSend: WhatsAppDraft? = null
+            set(value) {
+                field = value
+                instance?.watchContent(value != null)
+            }
 
         fun isEnabled(context: Context): Boolean {
             if (instance != null) return true
@@ -50,6 +54,18 @@ class SkylaAccessibilityService : AccessibilityService() {
             return
         }
         if (pkg == draft.pkg && trySendWhatsApp(draft)) pendingWhatsAppSend = null
+    }
+
+    private fun watchContent(on: Boolean) {
+        try {
+            val info = serviceInfo ?: return
+            val wanted = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or (if (on) AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED else 0)
+            if (info.eventTypes != wanted) {
+                info.eventTypes = wanted
+                serviceInfo = info
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     override fun onInterrupt() {

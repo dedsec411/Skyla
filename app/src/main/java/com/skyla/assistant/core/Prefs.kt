@@ -56,6 +56,18 @@ object Prefs {
         get() = bool("wake_enabled", true)
         set(v) = putBool("wake_enabled", v)
 
+    var keepTalking: Boolean
+        get() = bool("keep_talking", true)
+        set(v) = putBool("keep_talking", v)
+
+    var confirmCalls: Boolean
+        get() = bool("confirm_calls", false)
+        set(v) = putBool("confirm_calls", v)
+
+    var lockNotes: Boolean
+        get() = bool("lock_notes", true)
+        set(v) = putBool("lock_notes", v)
+
     var skylaLock: Boolean
         get() = bool("skyla_lock", true)
         set(v) = putBool("skyla_lock", v)

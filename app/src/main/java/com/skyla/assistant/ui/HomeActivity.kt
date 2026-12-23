@@ -145,7 +145,6 @@ import kotlin.math.sin
 
 class HomeActivity : ComponentActivity() {
     private val libraryOpen = mutableStateOf(false)
-    private val appsVersion = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,10 +154,11 @@ class HomeActivity : ComponentActivity() {
         }
         setContent {
             SkylaTheme {
+                val packages by AppIndex.changes.collectAsState()
                 val life by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
                 if (life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                     androidx.compose.runtime.CompositionLocalProvider(com.skyla.assistant.ui.components.LocalHudClock provides com.skyla.assistant.ui.components.rememberHudClock()) {
-                        HomeScreen(libraryOpen, appsVersion.intValue)
+                        HomeScreen(libraryOpen, packages)
                     }
                 } else {
                     Box(Modifier.fillMaxSize().background(Sky.Bg))
@@ -172,11 +172,15 @@ class HomeActivity : ComponentActivity() {
         super.onResume()
         SkylaState.homeVisible = true
         SkylaOverlay.current?.hide()
-        AppIndex.invalidate()
-        appsVersion.intValue++
+        com.skyla.assistant.ui.components.HudPace.touched()
         if (Prefs.setupDone && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             SkylaService.send(this, SkylaService.ACTION_START)
         }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.skyla.assistant.ui.components.HudPace.touched()
     }
 
     override fun onPause() {
@@ -190,15 +194,31 @@ class HomeActivity : ComponentActivity() {
     }
 }
 
+enum class IconLook { NORMAL, GREY, HUD }
+
 object IconCache {
-    private val cache = LruCache<String, ImageBitmap>(400)
+    private val cache = LruCache<String, ImageBitmap>(320)
 
-    fun peek(key: String): ImageBitmap? = cache.get(key)
+    fun peek(key: String, look: IconLook): ImageBitmap? = cache.get("$look:$key")
 
-    suspend fun load(ctx: Context, app: AppEntry): ImageBitmap? = withContext(Dispatchers.IO) {
-        cache.get(app.key) ?: try {
-            val d = ctx.packageManager.getActivityIcon(app.component)
-            d.toBitmap(160, 160).asImageBitmap().also { cache.put(app.key, it) }
+    suspend fun load(ctx: Context, app: AppEntry, look: IconLook): ImageBitmap? = withContext(Dispatchers.IO) {
+        peek(app.key, look) ?: try {
+            val plain = ctx.packageManager.getActivityIcon(app.component).toBitmap(144, 144)
+            val done = when (look) {
+                IconLook.NORMAL -> plain
+                else -> {
+                    val out = android.graphics.Bitmap.createBitmap(144, 144, android.graphics.Bitmap.Config.ARGB_8888)
+                    val m = if (look == IconLook.HUD) com.skyla.assistant.ui.components.hudMatrix else greyMatrix
+                    android.graphics.Canvas(out).drawBitmap(plain, 0f, 0f, android.graphics.Paint().apply {
+                        colorFilter = android.graphics.ColorMatrixColorFilter(m.values)
+                    })
+                    out
+                }
+            }
+            done.asImageBitmap().also {
+                it.prepareToDraw()
+                cache.put("$look:${app.key}", it)
+            }
         } catch (_: Throwable) {
             null
         }
@@ -206,9 +226,9 @@ object IconCache {
 }
 
 @Composable
-fun rememberAppIcon(app: AppEntry): ImageBitmap? {
+fun rememberAppIcon(app: AppEntry, look: IconLook = IconLook.NORMAL): ImageBitmap? {
     val ctx = LocalContext.current
-    val state = produceState(IconCache.peek(app.key), app.key) { value = IconCache.load(ctx, app) }
+    val state = produceState(IconCache.peek(app.key, look), app.key, look) { value = IconCache.load(ctx, app, look) }
     return state.value
 }
 
@@ -233,18 +253,11 @@ class RevealShape(private val progress: Float, private val center: Offset) : Sha
 fun HomeScreen(libraryOpen: MutableState<Boolean>, appsVersion: Int) {
     val ctx = LocalContext.current
     val status by SkylaState.status.collectAsState()
-    var now by remember { mutableStateOf(Date()) }
     var battery by remember { mutableIntStateOf(-1) }
     var charging by remember { mutableStateOf(false) }
     var coreCenter by remember { mutableStateOf(Offset.Unspecified) }
     var orbitVersion by remember { mutableIntStateOf(0) }
     var weather by remember { mutableStateOf(com.skyla.assistant.actions.Knowledge.lastNow) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = Date()
-            delay(1000L - System.currentTimeMillis() % 1000L)
-        }
-    }
     LaunchedEffect(status.online) {
         while (true) {
             if (status.online) {
@@ -281,11 +294,14 @@ fun HomeScreen(libraryOpen: MutableState<Boolean>, appsVersion: Int) {
             }
         }
     }
-    val reveal by animateFloatAsState(
+    val reveal = animateFloatAsState(
         if (libraryOpen.value) 1f else 0f,
         tween(if (libraryOpen.value) 560 else 380, easing = FastOutSlowInEasing),
         label = "reveal"
     )
+    val libraryUp by remember { androidx.compose.runtime.derivedStateOf { reveal.value > 0.001f } }
+    val homeCovered by remember { androidx.compose.runtime.derivedStateOf { reveal.value > 0.995f } }
+    androidx.compose.runtime.SideEffect { com.skyla.assistant.ui.components.HudPace.covered = homeCovered }
     var dragTotal by remember { mutableStateOf(0f) }
     Box(
         Modifier
@@ -312,13 +328,13 @@ fun HomeScreen(libraryOpen: MutableState<Boolean>, appsVersion: Int) {
                 .imePadding()
                 .padding(horizontal = 18.dp)
                 .graphicsLayer {
-                    val k = 1f - reveal
-                    alpha = 0.25f + 0.75f * k
-                    scaleX = 1f - 0.06f * reveal
-                    scaleY = 1f - 0.06f * reveal
+                    val v = reveal.value
+                    alpha = if (v > 0.995f) 0f else 1f - 0.75f * v
+                    scaleX = 1f - 0.06f * v
+                    scaleY = 1f - 0.06f * v
                 }
         ) {
-            TopHud(now, battery, charging, status, weather) {
+            TopHud(battery, charging, status, weather) {
                 ctx.startActivity(Intent(ctx, SettingsActivity::class.java))
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -338,156 +354,32 @@ fun HomeScreen(libraryOpen: MutableState<Boolean>, appsVersion: Int) {
             StatusLine(status)
             Spacer(Modifier.height(10.dp))
         }
-        if (reveal > 0.001f) {
+        if (libraryUp) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        shape = RevealShape(reveal, coreCenter)
-                        clip = true
+                        val v = reveal.value
+                        clip = v < 0.995f
+                        if (clip) shape = RevealShape(v, coreCenter)
                     }
             ) {
-                AppLibrary(appsVersion + orbitVersion, reveal, onClose = { libraryOpen.value = false }, onOrbitChanged = { orbitVersion++ })
+                AppLibrary(appsVersion + orbitVersion, { reveal.value }, onClose = { libraryOpen.value = false }, onOrbitChanged = { orbitVersion++ })
             }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun OrbitSystem(
-    status: SkylaStatus,
-    appsVersion: Int,
-    onCoreTap: () -> Unit,
-    onCoreHold: () -> Unit,
-    onCorePositioned: (Offset) -> Unit,
-    onOrbitChanged: () -> Unit
-) {
+fun TopHud(battery: Int, charging: Boolean, status: SkylaStatus, weather: com.skyla.assistant.actions.Knowledge.Now?, onSettings: () -> Unit) {
     val ctx = LocalContext.current
-    val density = LocalDensity.current
-    val apps by produceState(emptyList<AppEntry>(), appsVersion) {
-        value = withContext(Dispatchers.IO) {
-            val all = AppIndex.all(ctx)
-            val pkgs = Prefs.dockApps.ifEmpty { AppIndex.defaultDock(ctx).also { Prefs.dockApps = it } }
-            pkgs.mapNotNull { p -> all.firstOrNull { it.pkg == p || it.key == p } }.take(12)
+    var now by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Date()
+            delay(1000L - System.currentTimeMillis() % 1000L)
         }
     }
-    val active = status.mode == Mode.LISTENING || status.mode == Mode.THINKING || status.mode == Mode.SPEAKING
-    val spread by animateFloatAsState(if (active) 1.08f else 1f, tween(500), label = "spread")
-    val fade by animateFloatAsState(if (active) 0.35f else 1f, tween(500), label = "fade")
-    val clock = hudClock()
-    fun rotInner() = (clock.value % 80_000L) / 80_000f * 360f
-    fun rotOuter() = 360f - (clock.value % 120_000L) / 120_000f * 360f
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val minDim = minOf(maxWidth, maxHeight)
-        val iconSize = 52.dp
-        val iconPx = with(density) { iconSize.toPx() }
-        val wPx = with(density) { maxWidth.toPx() }
-        val hPx = with(density) { maxHeight.toPx() }
-        val minPx = with(density) { minDim.toPx() }
-        val outerR = minPx / 2f - iconPx * 0.65f
-        val innerR = outerR * 0.66f
-        val coreSize = minDim * 0.40f
-        val inner = apps.take(5)
-        val outer = apps.drop(5)
-        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = fade }) {
-            val c = Offset(size.width / 2, size.height / 2)
-            drawCircle(Sky.Violet.copy(alpha = 0.22f), innerR * spread, c, style = Stroke(1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 10f))))
-            drawCircle(Sky.Cyan.copy(alpha = 0.16f), outerR * spread, c, style = Stroke(1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 12f))))
-            val a1 = Math.toRadians(rotInner() * 2.0)
-            drawCircle(Sky.Pink.copy(alpha = 0.8f), 3.5f, Offset(c.x + (innerR * spread * cos(a1)).toFloat(), c.y + (innerR * spread * sin(a1)).toFloat()))
-            val a2 = Math.toRadians(rotOuter() * 1.5)
-            drawCircle(Sky.Cyan.copy(alpha = 0.8f), 3f, Offset(c.x + (outerR * spread * cos(a2)).toFloat(), c.y + (outerR * spread * sin(a2)).toFloat()))
-        }
-        inner.forEachIndexed { i, app ->
-            OrbitIcon(app, iconSize, fade, onOrbitChanged) {
-                val a = Math.toRadians((rotInner() + i * 360.0 / inner.size) - 90.0)
-                IntOffset(
-                    (wPx / 2 + innerR * spread * cos(a) - iconPx / 2).roundToInt(),
-                    (hPx / 2 + innerR * spread * sin(a) - iconPx / 2).roundToInt()
-                )
-            }
-        }
-        outer.forEachIndexed { i, app ->
-            OrbitIcon(app, iconSize, fade, onOrbitChanged) {
-                val a = Math.toRadians((rotOuter() + i * 360.0 / outer.size) - 90.0 + 20.0)
-                IntOffset(
-                    (wPx / 2 + outerR * spread * cos(a) - iconPx / 2).roundToInt(),
-                    (hPx / 2 + outerR * spread * sin(a) - iconPx / 2).roundToInt()
-                )
-            }
-        }
-        Box(
-            Modifier
-                .size(coreSize)
-                .onGloballyPositioned { coords -> onCorePositioned(coords.boundsInRoot().center) }
-                .semantics { contentDescription = "Skyla core" }
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onCoreTap,
-                    onLongClick = onCoreHold
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            CoreOrb(status.mode, status.level, size = coreSize)
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun BoxScope.OrbitIcon(app: AppEntry, size: androidx.compose.ui.unit.Dp, fade: Float, onOrbitChanged: () -> Unit, position: () -> IntOffset) {
-    val ctx = LocalContext.current
-    var menu by remember { mutableStateOf(false) }
-    val icon = rememberAppIcon(app)
-    Box(
-        Modifier
-            .align(Alignment.TopStart)
-            .offset { position() }
-            .size(size)
-            .graphicsLayer { alpha = fade }
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Sky.Violet.copy(alpha = 0.35f), Color.Transparent)))
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(5.dp)
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { launchApp(ctx, app) },
-                    onLongClick = { menu = true }
-                )
-        ) {
-            if (icon != null) Image(icon, app.label, Modifier.fillMaxSize())
-        }
-        DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem(text = { Text(app.label, fontWeight = FontWeight.Bold) }, onClick = {
-                menu = false
-                launchApp(ctx, app)
-            })
-            DropdownMenuItem(text = { Text("Remove from orbit") }, onClick = {
-                Prefs.dockApps = Prefs.dockApps.filter { it != app.pkg && it != app.key }
-                menu = false
-                onOrbitChanged()
-            })
-            DropdownMenuItem(text = { Text("App info") }, onClick = {
-                menu = false
-                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.pkg}")))
-            })
-        }
-    }
-}
-
-@Composable
-fun TopHud(now: Date, battery: Int, charging: Boolean, status: SkylaStatus, weather: com.skyla.assistant.actions.Knowledge.Now?, onSettings: () -> Unit) {
-    val ctx = LocalContext.current
     val is24 = android.text.format.DateFormat.is24HourFormat(ctx)
     val hh = SimpleDateFormat(if (is24) "HH" else "h", Locale.US).format(now)
     val mm = SimpleDateFormat("mm", Locale.US).format(now)
@@ -747,7 +639,7 @@ fun AskBar(onSent: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AppLibrary(appsVersion: Int, reveal: Float, onClose: () -> Unit, onOrbitChanged: () -> Unit) {
+fun AppLibrary(appsVersion: Int, reveal: () -> Float, onClose: () -> Unit, onOrbitChanged: () -> Unit) {
     val ctx = LocalContext.current
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var typing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -755,6 +647,7 @@ fun AppLibrary(appsVersion: Int, reveal: Float, onClose: () -> Unit, onOrbitChan
     val apps by produceState(emptyList<AppEntry>(), appsVersion, version) {
         value = withContext(Dispatchers.IO) { AppIndex.visible(ctx) }
     }
+    val hudIcons = remember { Prefs.hudIcons }
     val filtered = remember(apps, query) {
         if (query.isBlank()) apps else apps.filter { it.label.contains(query.trim(), true) }
     }
@@ -820,9 +713,9 @@ fun AppLibrary(appsVersion: Int, reveal: Float, onClose: () -> Unit, onOrbitChan
             ) {
                 itemsIndexed(if (typing) apps else filtered, key = { _, a -> a.key }) { index, app ->
                     var menu by remember { mutableStateOf(false) }
-                    val stagger = ((reveal - 0.25f - (index % 28) * 0.015f) / 0.45f).coerceIn(0f, 1f)
                     Box(
                         Modifier.graphicsLayer {
+                            val stagger = ((reveal() - 0.25f - (index % 28) * 0.015f) / 0.45f).coerceIn(0f, 1f)
                             alpha = stagger
                             scaleX = 0.5f + 0.5f * stagger
                             scaleY = 0.5f + 0.5f * stagger
@@ -843,7 +736,7 @@ fun AppLibrary(appsVersion: Int, reveal: Float, onClose: () -> Unit, onOrbitChan
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            HudIcon(rememberAppIcon(app), Prefs.hudIcons, size = 56.dp)
+                            HudIcon(rememberAppIcon(app, if (hudIcons) IconLook.HUD else IconLook.NORMAL), hudIcons, size = 56.dp)
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 app.label, fontFamily = Sky.Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,

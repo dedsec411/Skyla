@@ -78,12 +78,16 @@ object SkylaVoice {
             val clean = cleanForSpeech(p)
             exec.execute {
                 if (urgent > 0 || cached(clean) != null) return@execute
+                val before = android.os.Process.getThreadPriority(android.os.Process.myTid())
                 try {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
                     if (!ensureLoaded(app)) return@execute
                     val engine = tts ?: return@execute
                     val audio = engine.generate(clean, 0, Prefs.voiceSpeed.coerceIn(0.7f, 1.6f))
                     store(clean, toPcm(audio.samples, engine.sampleRate()))
                 } catch (_: Throwable) {
+                } finally {
+                    runCatching { android.os.Process.setThreadPriority(before) }
                 }
             }
         }
