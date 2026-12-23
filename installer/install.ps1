@@ -9,7 +9,7 @@ function Say($t, $c = 'Cyan') { Write-Host $t -ForegroundColor $c }
 function Stop-Here($t) { Say ''; Say $t 'Yellow'; exit 1 }
 function First-File($list) { foreach ($p in $list) { if ($p -and (Test-Path -LiteralPath $p)) { return $p } } }
 
-Say 'Skyla 1.5 installer'
+Say 'Skyla installer'
 Say 'Updates Skyla in place. Your settings and voice profile stay.' 'Gray'
 Say ''
 
@@ -25,7 +25,7 @@ $java = "$jhome/bin/java.exe"
 $keytool = "$jhome/bin/keytool.exe"
 
 $free = (Get-Item -LiteralPath $here).PSDrive.Free
-if ($free -and $free -lt 700MB) { Stop-Here 'This drive needs about 700 MB free. Move the Skyla-1.5 folder to a drive with space (E:) and run it again. Nothing was changed.' }
+if ($free -and $free -lt 700MB) { Stop-Here 'This drive needs about 700 MB free. Move this folder to a drive with space (E:) and run it again. Nothing was changed.' }
 
 Say '1/6 Putting the app file together'
 $raw = Join-Path $work 'skyla-unsigned.apk'
@@ -120,7 +120,7 @@ if (-not $match) {
 }
 
 Say '5/6 Signing and installing'
-$signed = Join-Path $work 'skyla-1.5.0.apk'
+$signed = Join-Path $work 'skyla-signed.apk'
 $env:SKYLA_KP = if ($match.kp) { $match.kp } else { $match.sp }
 & $java -jar $signer.FullName sign --ks $match.store --ks-key-alias $match.alias --ks-pass env:SKYLA_SP --key-pass env:SKYLA_KP --out $signed $raw
 $ok = $LASTEXITCODE
@@ -144,4 +144,4 @@ if ($crash -match [regex]::Escape($pkg) -or -not $running) {
     Stop-Here "Installed, but Skyla did not start cleanly. Send $log to Claude."
 }
 Say ''
-Say 'Done. Skyla 1.5 is installed and running.' 'Green'
+Say 'Done. Skyla is installed and running.' 'Green'

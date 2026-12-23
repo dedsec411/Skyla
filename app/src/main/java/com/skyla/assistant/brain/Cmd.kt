@@ -2,7 +2,9 @@ package com.skyla.assistant.brain
 
 sealed class Cmd {
     data class OpenApp(val name: String) : Cmd()
-    data class Call(val who: String) : Cmd()
+    data class Call(val who: String) : Cmd() {
+        var check = false
+    }
     data class Sms(val who: String, val body: String?, val combined: Boolean = false) : Cmd()
     data class WhatsApp(val who: String, val body: String?, val combined: Boolean = false) : Cmd()
     object ReadSms : Cmd()
@@ -43,8 +45,11 @@ sealed class Cmd {
     data class Chat(val kind: String, val extra: String = "") : Cmd()
     data class SetName(val name: String) : Cmd()
     data class Control(val what: String) : Cmd()
-    data class WaCall(val who: String, val video: Boolean) : Cmd()
+    data class WaCall(val who: String, val video: Boolean) : Cmd() {
+        var check = false
+    }
     data class InApp(val app: String, val goal: String) : Cmd()
+    data class TeachName(val who: String?) : Cmd()
     object Cancel : Cmd()
 
     val conversational: Boolean
@@ -82,12 +87,15 @@ sealed class Pending {
     data class ReminderText(val at: Long) : Pending()
     class NoteText : Pending()
     class AgentConfirm : Pending()
-    data class OpenConfirm(val key: String, val label: String) : Pending()
+    data class OpenConfirm(val key: String, val label: String, val heard: String = "") : Pending()
     data class ShareConfirm(val endpoint: String, val cmd: Cmd.InApp) : Pending()
     data class DeleteConfirm(val target: DeleteTarget) : Pending()
-    data class CallConfirm(val name: String, val number: String, val video: Boolean? = null) : Pending()
+    data class CallConfirm(val name: String, val number: String, val video: Boolean? = null, val heard: String = "") : Pending()
+    data class MeantConfirm(val english: String, val heard: String) : Pending()
+    class TeachWho : Pending()
+    data class TeachSample(val name: String, val left: Int, val learned: Int) : Pending()
     data class ClickConfirm(val pkg: String, val label: String) : Pending()
     data class WaCallWho(val video: Boolean) : Pending()
     data class InAppBody(val app: String, val goal: String) : Pending()
-    data class ContactPick(val action: String, val options: List<Pair<String, String>>, val body: String?) : Pending()
+    data class ContactPick(val action: String, val options: List<Pair<String, String>>, val body: String?, val heard: String = "") : Pending()
 }

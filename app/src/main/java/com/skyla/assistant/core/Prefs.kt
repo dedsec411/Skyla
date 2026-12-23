@@ -9,6 +9,7 @@ object Prefs {
     fun init(context: Context) {
         sp = context.getSharedPreferences("skyla", Context.MODE_PRIVATE)
         val originalEndpoint = aiBaseUrl
+        com.skyla.assistant.brain.NameBook.load(str("name_book", "")) { putStr("name_book", it) }
         kotlin.concurrent.thread(name = "skyla-key-migration") {
             ProviderKeys.migrate(sp, originalEndpoint)
         }
@@ -59,6 +60,10 @@ object Prefs {
     var keepTalking: Boolean
         get() = bool("keep_talking", true)
         set(v) = putBool("keep_talking", v)
+
+    var romanUrdu: Boolean
+        get() = bool("roman_urdu", true)
+        set(v) = putBool("roman_urdu", v)
 
     var confirmCalls: Boolean
         get() = bool("confirm_calls", false)

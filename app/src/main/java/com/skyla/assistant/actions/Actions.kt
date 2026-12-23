@@ -40,6 +40,7 @@ import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.skyla.assistant.access.SkylaAccessibilityService
 import com.skyla.assistant.access.SkylaNotificationListener
+import com.skyla.assistant.brain.NameBook
 import com.skyla.assistant.brain.Calc
 import com.skyla.assistant.brain.ClockTime
 import com.skyla.assistant.brain.Cmd
@@ -136,10 +137,10 @@ object Actions {
 
     private fun run(ctx: Context, cmd: Cmd): Reply = when (cmd) {
         is Cmd.OpenApp -> openApp(ctx, cmd.name)
-        is Cmd.Call -> call(ctx, cmd.who)
+        is Cmd.Call -> call(ctx, cmd.who, cmd.check)
         is Cmd.Sms -> sms(ctx, cmd)
         is Cmd.WhatsApp -> whatsapp(ctx, cmd)
-        is Cmd.WaCall -> waCall(ctx, cmd.who, cmd.video)
+        is Cmd.WaCall -> waCall(ctx, cmd.who, cmd.video, cmd.check)
         is Cmd.InApp -> inApp(ctx, cmd)
         is Cmd.ReadSms -> readSms(ctx)
         is Cmd.Alarm -> alarm(ctx, cmd)
@@ -226,6 +227,7 @@ object Actions {
             Prefs.userName = cmd.name
             Reply("Love it! I'll call you ${cmd.name} from now on.")
         }
+        is Cmd.TeachName -> teach(ctx, cmd.who)
         is Cmd.Control -> control(ctx, cmd.what)
         is Cmd.Cancel -> { AppAgent.stop(); Reply(Persona.cancelled()) }
     }
@@ -259,7 +261,7 @@ object Actions {
         val hit = AppIndex.ranked(ctx, n) ?: AppIndex.all(ctx, force = true).let { AppIndex.ranked(ctx, n) }
         if (hit != null) {
             val (app, score) = hit
-            if (score < 0.74f) return Reply("Did you mean ${app.label}?", expectReply = true, pending = Pending.OpenConfirm(app.key, app.label))
+            if (score < 0.74f) return Reply("Did you mean ${app.label}?", expectReply = true, pending = Pending.OpenConfirm(app.key, app.label, n))
             start(ctx, AppIndex.launchIntent(ctx, app))
             return Reply("Opening ${app.label}!")
         }
@@ -273,6 +275,7 @@ object Actions {
 
     fun openConfirmed(ctx: Context, p: Pending.OpenConfirm): Reply {
         val app = AppIndex.all(ctx).firstOrNull { it.key == p.key } ?: return Reply("I can't find ${p.label} any more.")
+        if (p.heard.isNotBlank()) NameBook.learn("app:" + app.label, p.heard, AppIndex.all(ctx).filter { it.key != app.key }.map { it.label })
         start(ctx, AppIndex.launchIntent(ctx, app))
         return Reply("Opening ${app.label}!")
     }
@@ -285,39 +288,63 @@ object Actions {
             return Reply(
                 "Did you mean ${options[0].first} or ${options[1].first}?",
                 expectReply = true,
-                pending = Pending.ContactPick(action, options, body)
+                pending = Pending.ContactPick(action, options, body, who)
             )
         }
         return hits[0]
     }
 
-    fun waCall(ctx: Context, who: String, video: Boolean): Reply {
+    fun remember(ctx: Context, name: String, heard: String) {
+        if (heard.isNotBlank() && NameBook.learn(name, heard, ContactFinder.names(ctx))) SkylaLog.add("NAMES", "learned how a name sounds")
+    }
+
+    fun teach(ctx: Context, who: String?): Reply {
+        if (!ContactFinder.hasPermission(ctx)) return Reply(Persona.notAllowed("your contacts"))
+        if (who.isNullOrBlank()) return Reply("Whose name should I learn? If I get it wrong, pick them in my settings under Names.", expectReply = true, pending = Pending.TeachWho())
+        val hit = ContactFinder.best(ctx, who) ?: return Reply("I couldn't find them. Open my settings, go to Names, and pick them there.")
+        return teachExact(hit.name)
+    }
+
+    fun teachExact(name: String) =
+        Reply("Let's learn $name. Say, call $name.", expectReply = true, pending = Pending.TeachSample(name, 3, 0))
+
+    fun teachSample(ctx: Context, p: Pending.TeachSample, raw: String): Reply {
+        val heard = NameBook.extract(raw)
+        val ok = NameBook.learn(p.name, heard, ContactFinder.names(ctx))
+        val learned = p.learned + if (ok) 1 else 0
+        val left = p.left - 1
+        if (left > 0) return Reply(if (ok) "Again." else "That sounded like something else. Once more.", expectReply = true, pending = Pending.TeachSample(p.name, left, learned))
+        return Reply(if (learned > 0) "Got it! I know how you say ${p.name} now." else "I couldn't learn that one. Try again somewhere quieter?")
+    }
+
+    fun waCall(ctx: Context, who: String, video: Boolean, check: Boolean = false): Reply {
         if (whatsappPackage(ctx) == null) return Reply("WhatsApp isn't installed on this phone.")
         if (who.isBlank()) return Reply("Who should I call on WhatsApp?", expectReply = true, pending = Pending.WaCallWho(video))
         if (!ContactFinder.hasPermission(ctx)) return Reply(Persona.notAllowed("your contacts"))
         val r = pickContact(ctx, who, if (video) "wavideo" else "wacall", null)
         if (r is Reply) return r
         val hit = r as ContactHit
-        return callNow(ctx, hit, video)
+        return callNow(ctx, hit, video, who, check)
     }
 
-    private fun callNow(ctx: Context, hit: ContactHit, video: Boolean?): Reply =
-        if (!Prefs.confirmCalls && hit.score >= SoundMatch.SURE) placeConfirmedCall(ctx, Pending.CallConfirm(hit.name, hit.number, video))
-        else confirmCall(hit.name, hit.number, video)
+    private fun callNow(ctx: Context, hit: ContactHit, video: Boolean?, heard: String, check: Boolean): Reply =
+        if (!check && !Prefs.confirmCalls && hit.score >= SoundMatch.SURE) placeConfirmedCall(ctx, Pending.CallConfirm(hit.name, hit.number, video))
+        else confirmCall(hit.name, hit.number, video, if (check || hit.score < SoundMatch.SURE) heard else "")
 
-    fun confirmCall(name: String, number: String, video: Boolean? = null): Reply {
+    fun confirmCall(name: String, number: String, video: Boolean? = null, heard: String = ""): Reply {
         val kind = when (video) {
             null -> "Call"
             true -> "Make a WhatsApp video call to"
             false -> "Make a WhatsApp voice call to"
         }
         return Reply("$kind $name?",
-            expectReply = true, pending = Pending.CallConfirm(name, number, video))
+            expectReply = true, pending = Pending.CallConfirm(name, number, video, heard))
     }
 
     fun placeConfirmedCall(ctx: Context, call: Pending.CallConfirm): Reply {
         if (UnlockGate.needsUnlock(ctx)) return CommandPolicy.unlockRequired()
-        val (name, number, video) = call
+        val (name, number, video, heard) = call
+        remember(ctx, name, heard)
         if (video == null) return dial(ctx, name, number)
         val pkg = whatsappPackage(ctx) ?: return Reply("WhatsApp isn't installed on this phone.")
         val base = if (pkg == "com.whatsapp.w4b") "vnd.android.cursor.item/vnd.com.whatsapp.w4b" else "vnd.android.cursor.item/vnd.com.whatsapp"
@@ -385,14 +412,14 @@ object Actions {
         return inApp(ctx, p.cmd)
     }
 
-    fun call(ctx: Context, who: String): Reply {
+    fun call(ctx: Context, who: String, check: Boolean = false): Reply {
         if (who.isBlank()) return Reply("Sure! Who should I call?", expectReply = true, pending = Pending.CallWho())
         if (!granted(ctx, Manifest.permission.CALL_PHONE)) return Reply(Persona.notAllowed("phone calls"))
         if (!ContactFinder.hasPermission(ctx) && who.replace(Regex("[^0-9]"), "").length < 5) return Reply(Persona.notAllowed("your contacts"))
         val r = pickContact(ctx, who, "call", null)
         if (r is Reply) return r
         val hit = r as ContactHit
-        return callNow(ctx, hit, null)
+        return callNow(ctx, hit, null, who, check)
     }
 
     private fun dial(ctx: Context, name: String, number: String): Reply {

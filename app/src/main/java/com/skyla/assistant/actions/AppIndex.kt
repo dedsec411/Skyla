@@ -7,6 +7,7 @@ import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Telephony
+import com.skyla.assistant.brain.NameBook
 import com.skyla.assistant.brain.SoundMatch
 import com.skyla.assistant.brain.Words
 import com.skyla.assistant.core.Prefs
@@ -101,7 +102,7 @@ object AppIndex {
             val label = app.label.lowercase()
             val ls = Words.squash(label)
             if (ls.isEmpty()) continue
-            var score = 0f
+            var score = NameBook.score(q, "app:" + app.label)
             for ((idx, c) in candidates.withIndex()) {
                 val cs = Words.squash(c)
                 if (cs.isEmpty()) continue

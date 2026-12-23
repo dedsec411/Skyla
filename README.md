@@ -1,3 +1,9 @@
+## What's new in 1.6.0 (build 14)
+
+- Roman Urdu commands, offline: "ammi ko call karo", "torch on karo", "whatsapp kholo", "subah saat baje ka alarm lagao". The English recogniser's mishearings are matched by sound. When it is close but not certain she asks "Did you mean" and remembers your pronunciation after a yes. Replies stay in English. Turn it off in Settings, Conversation.
+- Learned names: Settings, Names, or say "learn a name", then say "call" and the name three times. She also learns whenever you confirm an uncertain call. Learned names stay on the phone and can be forgotten one by one.
+- Uncertain Roman Urdu calls always ask first.
+
 ## What's new in 1.5.0 (build 13)
 
 - Smoother: the background is drawn once, icons and the core move as layers, animation slows when idle and stops when hidden. The accessibility service only listens to other apps while a WhatsApp send is pending. Release builds are now optimised.

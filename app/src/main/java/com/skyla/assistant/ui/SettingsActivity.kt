@@ -303,7 +303,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                 var talk by remember { mutableStateOf(Prefs.keepTalking) }
                 var askCall by remember { mutableStateOf(Prefs.confirmCalls) }
                 ToggleRow("Keep talking", "After each answer I keep listening until you say thanks, go quiet or open an app.", talk) { talk = it; Prefs.keepTalking = it }
+                var urdu by remember { mutableStateOf(Prefs.romanUrdu) }
+                ToggleRow("Roman Urdu commands", "Say things like \"ammi ko call karo\", \"torch on karo\" or \"whatsapp kholo\". I still answer in English.", urdu) { urdu = it; Prefs.romanUrdu = it }
                 ToggleRow("Ask before calling", "Off: I call straight away when I'm sure of the name. I always check when I'm not.", askCall) { askCall = it; Prefs.confirmCalls = it }
+            }
+
+            Section("NAMES") {
+                NameTrainer()
             }
 
             Section("LISTENING") {

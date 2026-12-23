@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
+import com.skyla.assistant.brain.NameBook
 import com.skyla.assistant.brain.SoundMatch
 import com.skyla.assistant.core.Prefs
 
@@ -63,12 +64,15 @@ object ContactFinder {
     private fun scoreName(query: String, name: String): Float {
         val q = query.lowercase().trim().removePrefix("my ").trim()
         if (q.isEmpty()) return 0f
-        val best = SoundMatch.name(q, name)
+        val best = maxOf(SoundMatch.name(q, name), NameBook.score(q, name))
         val nTokens = name.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
         val qTokens = q.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
         val related = family.values.any { fam -> qTokens.any { it in fam } && nTokens.any { it in fam } }
         return if (related) maxOf(best, 0.97f) else best
     }
+
+    fun names(context: Context): List<String> =
+        if (hasPermission(context)) rows(context).map { it.name }.distinct().sortedBy { it.lowercase() } else emptyList()
 
     fun find(context: Context, query: String): List<ContactHit> {
         if (!hasPermission(context)) return emptyList()

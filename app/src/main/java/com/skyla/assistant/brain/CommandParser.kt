@@ -148,6 +148,8 @@ object CommandParser {
     }
 
     private fun control(t: String): Cmd? {
+        if (has(t, "^(learn|teach you|let me teach you|i want to teach you) (a |my |some )?(new )?(contact )?names?$|^learn my contacts$")) return Cmd.TeachName(null)
+        find(t, "^(?:learn|teach you|let me teach you) (?:how (?:i say|to say) |the name (?:of )?|to say )(.+)$")?.let { return Cmd.TeachName(stripArticles(it.groupValues[1])) }
         if (has(t, "^(stop listening|go to sleep|sleep mode|don't listen|do not listen|stop the wake word|(turn off|disable|pause) (the |your )?wake ?word|mute yourself|take a break)$")) return Cmd.Control("wake_off")
         if (has(t, "^(start listening|wake ?word on|(turn on|enable|resume) (the |your )?wake ?word|wake up)$")) return Cmd.Control("wake_on")
         if (has(t, "^(stop|shut up|be quiet|quiet|enough|stop talking|silence|hush|okay stop|stop it)$")) return Cmd.Control("quiet")

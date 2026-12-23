@@ -5,6 +5,7 @@ import android.content.Context
 import com.skyla.assistant.actions.Actions
 import com.skyla.assistant.actions.ContactFinder
 import com.skyla.assistant.actions.Knowledge
+import com.skyla.assistant.core.Prefs
 import com.skyla.assistant.core.Net
 import com.skyla.assistant.core.SkylaLog
 import com.skyla.assistant.ui.UnlockGate
@@ -21,7 +22,7 @@ object Brain {
 
     fun lastCommand(): Cmd? = lastCmd
 
-    private val no = Regex("^(no|nope|nah|don't|do not|cancel|stop|never ?mind|wait|not now|nahi|nhi)\\b")
+    private val no = Regex("^(no|nope|nah|don't|do not|cancel|stop|never ?mind|wait|not now|nahi|nahin|nhi|mat karo|rehne do)\\b")
 
     fun hasPending() = pending?.expired() == false
 
@@ -51,7 +52,7 @@ object Brain {
 
     private fun handleInner(context: Context, raw: String, followUp: Pending?, active: () -> Boolean): Reply {
         if (!active()) return Reply("")
-        val text = CommandParser.clean(raw)
+        var text = CommandParser.clean(raw)
         if (followUp != null) {
             if (text.isBlank() || followUp.expired() || UnlockGate.needsUnlock(context)) {
                 if (followUp is Pending.AgentConfirm) AppAgent.stop()
@@ -61,6 +62,16 @@ object Brain {
         }
         if (text.isBlank()) return if (raw.isBlank()) Reply(Persona.didntCatch()) else Reply(Persona.wakeReply(), expectReply = true)
         var parsed = CommandParser.parse(text)
+        urdu(context, text, parsed)?.let {
+            SkylaLog.add("CMD", if (it.sure) "roman urdu" else "roman urdu, checking")
+            if (!it.sure && !UnlockGate.needsUnlock(context) && !it.english.contains("call ") && !it.english.contains("message to"))
+                return Reply("Did you mean, ${it.english}?", expectReply = true, pending = Pending.MeantConfirm(it.english, text))
+            text = it.english
+            val c = CommandParser.parse(it.english)
+            if (c is Cmd.Call) c.check = !it.sure
+            if (c is Cmd.WaCall) c.check = !it.sure
+            parsed = c
+        }
         if (UnlockGate.needsUnlock(context) && !CommandPolicy.allowedWhileLocked(parsed)) {
             if (parsed == null && !looksLikeQuestion(text) && SoundMatch.repairs(text).none { CommandParser.parse(it) != null }) {
                 understood = false
@@ -130,10 +141,25 @@ object Brain {
         return best.first.takeIf { best.second >= 0.62f && best.second > base + 0.05f }
     }
 
-    fun wouldUnderstand(raw: String): Boolean {
+    fun urdu(context: Context, text: String, first: Cmd?): RomanUrdu.Heard? {
+        if (!Prefs.romanUrdu) return null
+        return RomanUrdu.take(text, first, RomanUrdu.translate(
+            text,
+            person = { ContactFinder.best(context, it)?.score ?: 0f },
+            app = { com.skyla.assistant.actions.AppIndex.ranked(context, it)?.second ?: 0f }
+        ))
+    }
+
+    fun saysThanks(raw: String): Boolean {
+        val t = CommandParser.clean(raw)
+        return Prefs.romanUrdu && CommandParser.parse(t) == null && RomanUrdu.translate(t)?.let { it.sure && it.english == "thank you" } == true
+    }
+
+    fun wouldUnderstand(context: Context, raw: String): Boolean {
         val t = CommandParser.clean(raw)
         if (t.isBlank()) return false
         val c = CommandParser.parse(t)
+        if (urdu(context, t, c)?.sure == true) return true
         val words = t.split(" ").size
         if (c is Cmd.WhoWhat) return meaty(c.query) && words in 3..12 && questionStart.containsMatchIn(t)
         if (c is Cmd.WebSearch) return words <= 14 && Regex("^(search|google|look up|find)\\b").containsMatchIn(t)
@@ -235,6 +261,17 @@ object Brain {
             }
             is Pending.SmsBody -> Actions.smsTo(context, p.name, p.number, text)
             is Pending.WaBody -> Actions.waTo(context, p.name, p.number, text)
+            is Pending.MeantConfirm -> when {
+                isYes -> {
+                    NameBook.learnPhrase(p.english, p.heard)
+                    lastCmd = CommandParser.parse(p.english)
+                    lastCmd?.let { Actions.execute(context, it) }
+                }
+                isNo -> Reply("Okay, my mistake. Say it once more?")
+                else -> null
+            }
+            is Pending.TeachWho -> Actions.teach(context, text)
+            is Pending.TeachSample -> Actions.teachSample(context, p, raw)
             is Pending.CallWho -> Actions.call(context, text.removePrefix("call ").removePrefix("my "))
             is Pending.SmsWho -> {
                 val hit = ContactFinder.best(context, text.removePrefix("to ").removePrefix("my ")) ?: return Reply("I still can't find them. Try their full name?")
@@ -252,6 +289,7 @@ object Brain {
                 }
                 if (idx !in p.options.indices) return null
                 val (name, number) = p.options[idx]
+                Actions.remember(context, name, p.heard)
                 when (p.action) {
                     "call" -> Actions.confirmCall(name, number)
                     "wacall" -> Actions.confirmCall(name, number, false)

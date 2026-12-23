@@ -57,6 +57,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         const val ACTION_TOGGLE_WAKE = "com.skyla.TOGGLE_WAKE"
         const val ACTION_SAY = "com.skyla.SAY"
         const val ACTION_ASK = "com.skyla.ASK"
+        const val ACTION_TEACH = "com.skyla.TEACH"
         const val ACTION_TEXT = "com.skyla.TEXT"
         const val ACTION_REFRESH = "com.skyla.REFRESH"
         const val ACTION_VOICE_SETUP = "com.skyla.VOICE_SETUP"
@@ -291,6 +292,21 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 SkylaVoice.interrupt()
                 engine.pause()
                 respond(Reply(q, expectReply = true), turn)
+            }
+            ACTION_TEACH -> intent.getStringExtra(EXTRA_TEXT)?.let { name ->
+                if (inCall() || UnlockGate.needsUnlock(this)) return@let
+                Actions.cancelDeferred()
+                com.skyla.assistant.actions.AppAgent.stop()
+                brainJob?.cancel()
+                stt.abort()
+                SkylaVoice.interrupt()
+                engine.pause()
+                turn++
+                followUpTurn = false
+                startConvo()
+                val reply = Actions.teachExact(name)
+                reply.pending?.let { Brain.setPending(it) }
+                respond(reply, turn)
             }
             ACTION_TEXT -> intent.getStringExtra(EXTRA_TEXT)?.let {
                 ArmourAudio.release()
@@ -620,22 +636,22 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         SkylaState.set(Mode.THINKING)
         overlay?.show()
         val low = raw.lowercase().trim().replace(Regex("^(hey |ok |okay )?(skyla|skyler)[, ]*"), "").trim()
-        if (inConvo && followUpTurn && !Brain.hasPending() && low.isNotEmpty() && !dismissal.matches(low)) {
+        if (inConvo && followUpTurn && !Brain.hasPending() && low.isNotEmpty() && !dismissal.matches(low) && !Brain.saysThanks(low)) {
             val ending = farewell.find(low)
-            if (ending != null && !Brain.wouldUnderstand(low.removeRange(ending.range))) {
+            if (ending != null && !Brain.wouldUnderstand(this, low.removeRange(ending.range))) {
                 SkylaLog.add("CONVO", "dismissed")
                 convoEnding = true
                 respond(Reply(Persona.bye(low.contains("thank"))), myTurn)
                 return
             }
-            if (!Brain.wouldUnderstand(low)) {
+            if (!Brain.wouldUnderstand(this, low)) {
                 SkylaLog.add("CONVO", "ignored background speech")
                 SkylaState.reply("")
                 endConvo(myTurn, 0, "nothing for me")
                 return
             }
         }
-        if (inConvo && !Brain.hasPending() && low.isNotEmpty() && dismissal.matches(low)) {
+        if (inConvo && !Brain.hasPending() && low.isNotEmpty() && (dismissal.matches(low) || Brain.saysThanks(low))) {
             SkylaLog.add("CONVO", "dismissed")
             convoEnding = true
             respond(Reply(Persona.bye(low.contains("thank"))), myTurn)

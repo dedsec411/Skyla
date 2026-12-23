@@ -38,9 +38,9 @@ object SoundMatch {
         else -> 1f
     }
 
-    fun similarity(x: String, y: String): Float {
-        val a = sounds(x)
-        val b = sounds(y)
+    fun similarity(x: String, y: String): Float = nearness(sounds(x), sounds(y))
+
+    internal fun nearness(a: String, b: String): Float {
         if (a.isEmpty() || b.isEmpty()) return 0f
         if (a == b) return 1f
         var prev = FloatArray(b.length + 1)
