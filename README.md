@@ -1,3 +1,12 @@
+## What's new in 1.9.0 (build 17)
+
+- Classes and deadlines: type or say "DAA Monday 9 to 10:30 C-12" or "I have a CN quiz tomorrow at 10". Ask "what's my next class" or "what's due". Reminders come before class, the evening before a deadline and again close to it.
+- Morning briefing: "good morning" gives weather, classes, deadlines, reminders, missed calls and unread WhatsApp chats. It can run by itself on the first unlock of the morning.
+- Good night turns on Do Not Disturb with alarms allowed, dims the screen and asks for a wake-up time if none is set. Good morning puts the screen and sound back.
+- Custom routines in Settings: choose a phrase and list the commands.
+- Eco mode: calmer animation, and wake word only while the screen is on. Automatic from 20 percent.
+- Email drafts and opening a ride app. Sending and booking stay with you.
+
 ## What's new in 1.8.0 (build 16)
 
 - A small trained model (212 KB, `assets/models/heard.bin`) turns the English recogniser's mishearings of Roman Urdu into commands. It was trained on about 3,000 synthetic clips. On a voice left out of training the right command ran straight away 47 to 84 percent of the time, up from 22 to 52 percent.

@@ -130,12 +130,28 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         }
     }
 
+    private var lastBattery: Intent? = null
+    private val batteryReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            lastBattery = intent
+            if (com.skyla.assistant.core.Saver.update(context, intent)) {
+                SkylaLog.add("POWER", if (com.skyla.assistant.core.Saver.active) "eco mode on" else "eco mode off")
+                if (isIdleMode()) goIdle()
+            }
+        }
+    }
     private val unlockReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             com.skyla.assistant.ui.LockHud.closeAll()
             val wanted = resumeText
             val fresh = android.os.SystemClock.elapsedRealtime() - resumeAt < 60_000L
             resumeText = null
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+            if (wanted == null && Prefs.autoBrief && hour in 5..10 && Prefs.lastBriefDay != day && !inCall() && isIdleMode()) {
+                Prefs.lastBriefDay = day
+                handler.postDelayed({ if (isIdleMode() && !inCall() && !UnlockGate.needsUnlock(this@SkylaService)) handleText("good morning") }, 1500)
+            }
             if (wanted != null && fresh && !inCall()) {
                 SkylaLog.add("LOCK", "unlocked, finishing the request")
                 handler.postDelayed({
@@ -174,6 +190,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         }
         SkylaLog.add("SERVICE", "started")
         engine.start()
+        com.skyla.assistant.actions.PlannerAlarms.schedule(this)
         SkylaVoice.warmUp(this)
         handler.postDelayed({ SkylaVoice.prewarm(this, Persona.instant) }, 12_000)
         overlay = SkylaOverlay(this, lifecycleScope)
@@ -184,6 +201,8 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         watchNetwork()
         try {
             ContextCompat.registerReceiver(this, unlockReceiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
+            val battery = ContextCompat.registerReceiver(this, batteryReceiver, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+            com.skyla.assistant.core.Saver.update(this, battery)
             ContextCompat.registerReceiver(this, screenReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
                 addAction(Intent.ACTION_SCREEN_ON)
             }, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -320,6 +339,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 engine.inject(path)
             }
             ACTION_REFRESH -> {
+                com.skyla.assistant.core.Saver.update(this, lastBattery)
                 refreshNotification()
                 if (isIdleMode()) goIdle()
             }
@@ -390,7 +410,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
 
     private fun holdWakeLock(on: Boolean) {
         try {
-            if (on && Prefs.wakeLockEnabled) {
+            if (on && Prefs.wakeLockEnabled && !com.skyla.assistant.core.Saver.active) {
                 if (wakeLock == null) {
                     wakeLock = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "skyla:listening")?.apply { setReferenceCounted(false) }
                 }
@@ -441,7 +461,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             }
             SkylaState.set(Mode.SLEEPING)
             holdWakeLock(false)
-        } else if (Prefs.wakeEnabled && (screenOn || Prefs.wakeLockEnabled) && !pausedForCall) {
+        } else if (Prefs.wakeEnabled && (screenOn || Prefs.wakeLockEnabled && !com.skyla.assistant.core.Saver.active) && !pausedForCall) {
             engine.listenForWake()
             SkylaState.set(Mode.WAKE)
             holdWakeLock(true)
@@ -744,7 +764,8 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         is com.skyla.assistant.brain.Cmd.OpenApp, is com.skyla.assistant.brain.Cmd.YouTube, is com.skyla.assistant.brain.Cmd.Navigate,
         is com.skyla.assistant.brain.Cmd.Camera, is com.skyla.assistant.brain.Cmd.OpenSettings, is com.skyla.assistant.brain.Cmd.WebSearch,
         is com.skyla.assistant.brain.Cmd.Call, is com.skyla.assistant.brain.Cmd.WaCall, is com.skyla.assistant.brain.Cmd.PlayMusic,
-        is com.skyla.assistant.brain.Cmd.InApp, is com.skyla.assistant.brain.Cmd.WhatsApp -> true
+        is com.skyla.assistant.brain.Cmd.InApp, is com.skyla.assistant.brain.Cmd.WhatsApp,
+        is com.skyla.assistant.brain.Cmd.Email, is com.skyla.assistant.brain.Cmd.Ride, is com.skyla.assistant.brain.Cmd.Routine -> true
         is com.skyla.assistant.brain.Cmd.Media -> c.op == "play"
         is com.skyla.assistant.brain.Cmd.Global -> true
         is com.skyla.assistant.brain.Cmd.Control -> c.what in setOf("quiet", "wake_off", "settings")
@@ -844,6 +865,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         holdWakeLock(false)
         try {
             unregisterReceiver(unlockReceiver)
+            unregisterReceiver(batteryReceiver)
         } catch (_: Throwable) {
         }
         try {

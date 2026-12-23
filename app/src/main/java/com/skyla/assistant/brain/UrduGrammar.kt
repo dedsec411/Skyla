@@ -82,12 +82,13 @@ object UrduGrammar {
     private val summary = Regex("^(.+?) (?:ka |ki )(?:short )?(?:summary|khulasa|matlab|definition) (?:do|batao|de do|bata do|kya hai)$")
     private val about = Regex("^(.+?) ke (?:baare|bare) mein (?:batao|bata do)$")
     private val pictures = Regex("^(.+?) ki (?:photo|photos|tasveer|tasveerein|picture|pictures) (?:dikhao|dikha do)$")
-    private val schedule = Regex("^(?:(?:aaj raat|aaj|kal|is weekend) )?mera schedule (?:kya hai|batao|dikhao)$")
+    private val schedule = Regex("^(?:(aaj raat|aaj|kal|is weekend) )?(?:mera schedule|meri classes|meri kaunsi classes|kaunsi classes|kitni classes) (?:kya hai|batao|dikhao|hain|kya hain)$")
+    private val nextClass = Regex("^(?:meri )?agli (?:class|lecture) (?:kab hai|kaunsi hai|kya hai|kahan hai|batao)$")
+    private val email = Regex("^(.+?) ko email (?:draft )?(?:karo|kar do|likho|likh do|bhejo|bhej do)$")
     private val play = Regex("^(.+?) (?:chala do|chalao|laga do|lagao|baja do|bajao|suna do|sunao)$")
     private val tell = Regex("^(.+?) ko (?:(whatsapp) (?:par )?)?(?:message |sms )?(?:$VERB|bolo|bol do|batao|bata do|kaho|keh do) ke (.+)$")
     private val call = Regex("^(.+?) ko (?:(whatsapp) (?:par )?)?(video )?(?:call|phone) (?:karo|kar do|lagao|laga do|milao|mila do|kar dena)$")
     private val near = setOf("pharmacy", "hospital", "atm", "petrol pump", "masjid", "mosque", "bank", "restaurant", "medical store", "gas station")
-    private val rides = listOf("indrive", "yango", "careem", "uber", "bykea")
     private val notMusic = Regex("(alarm|timer|torch|light|wifi|bluetooth|data|hotspot|internet|awaz|volume|phone|silent|gana|gaane|music)")
     private val english = Regex("\\b(the|my|is|are|to|and|for|you|it)\\b")
 
@@ -133,7 +134,7 @@ object UrduGrammar {
         note.find(t)?.let { return "take a note ${it.groupValues[1]}" }
         weather.find(t)?.let { m -> if (m.groupValues[2] !in setOf("aaj", "kal", "abhi", "bahar")) return "what's the weather ${if (m.groupValues[1].isEmpty()) "" else day(m.groupValues[1]) + " "}in ${m.groupValues[2]}" }
         zone.find(t)?.let { return "what time is it in ${it.groupValues[1]}" }
-        ride.find(t)?.let { return rides.firstOrNull { r -> app(r) >= 0.95f }?.let { r -> "open $r" } }
+        ride.find(t)?.let { return "book a ride to ${it.groupValues[1].let { p -> if (p == "ghar") "home" else p }}" }
         route.find(t)?.let { m ->
             val p = m.groupValues[1]
             return "navigate to " + when {
@@ -142,7 +143,9 @@ object UrduGrammar {
                 else -> p
             }
         }
-        if (schedule.matches(t)) return "open calendar"
+        if (nextClass.matches(t)) return "what's my next class"
+        schedule.find(t)?.let { return "my schedule " + if (it.groupValues[1] == "kal") "tomorrow" else "today" }
+        email.find(t)?.let { return "write an email to ${it.groupValues[1]}" }
         summary.find(t)?.let { return "what is ${it.groupValues[1]}" }
         about.find(t)?.let { return "tell me about ${it.groupValues[1]}" }
         pictures.find(t)?.let { return "search for photos of ${it.groupValues[1]}" }

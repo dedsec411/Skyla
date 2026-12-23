@@ -209,5 +209,9 @@
             android:name=".actions.ReminderReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".actions.PlannerReceiver"
+            android:exported="false" />
+
     </application>
 </manifest>

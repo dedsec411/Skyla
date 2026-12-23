@@ -83,6 +83,20 @@ class SkylaNotificationListener : NotificationListenerService() {
         super.onListenerDisconnected()
     }
 
+    fun missedCalls(): List<String> = try {
+        (activeNotifications ?: emptyArray()).filter { sbn ->
+            val n = sbn.notification
+            val words = "${n.extras.getCharSequence(Notification.EXTRA_TITLE)} ${n.extras.getCharSequence(Notification.EXTRA_TEXT)}"
+            n.flags and Notification.FLAG_GROUP_SUMMARY == 0 && (n.category == "missed_call" || words.contains("missed", true) && words.contains("call", true))
+        }.map { sbn ->
+            val title = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            com.skyla.assistant.brain.ChatTalk.speakable(if (title.contains("missed", true)) text else title, 40)
+        }
+    } catch (_: Throwable) {
+        emptyList()
+    }
+
     fun recent(limit: Int = 6): List<NoteItem> {
         val pm = packageManager
         val all: Array<StatusBarNotification> = try {

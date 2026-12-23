@@ -57,9 +57,11 @@ object HudPace {
 
     internal fun step(): Long {
         if (covered) return 0L
+        val saving = com.skyla.assistant.core.Saver.active
         val mode = com.skyla.assistant.core.SkylaState.status.value.mode
-        if (mode == Mode.LISTENING || mode == Mode.THINKING || mode == Mode.SPEAKING) return 33L
+        if (mode == Mode.LISTENING || mode == Mode.THINKING || mode == Mode.SPEAKING) return if (saving) 66L else 33L
         val idle = android.os.SystemClock.elapsedRealtime() - touchedAt
+        if (saving) return if (idle < 4_000L) 66L else 0L
         return when {
             idle < 8_000L -> 33L
             idle < 45_000L -> 50L

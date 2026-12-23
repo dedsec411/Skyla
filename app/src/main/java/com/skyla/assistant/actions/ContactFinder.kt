@@ -74,6 +74,14 @@ object ContactFinder {
     fun names(context: Context): List<String> =
         if (hasPermission(context)) rows(context).map { it.name }.distinct().sortedBy { it.lowercase() } else emptyList()
 
+    fun email(context: Context, name: String): String? {
+        if (!hasPermission(context)) return null
+        return context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Email.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Email.ADDRESS),
+            "${ContactsContract.CommonDataKinds.Email.DISPLAY_NAME} = ?", arrayOf(name), null
+        )?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }
+
     fun find(context: Context, query: String): List<ContactHit> {
         if (!hasPermission(context)) return emptyList()
         val q = query.trim()

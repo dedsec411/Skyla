@@ -49,6 +49,12 @@ sealed class Cmd {
         var check = false
     }
     data class InApp(val app: String, val goal: String) : Cmd()
+    data class PlanAdd(val text: String) : Cmd()
+    data class PlanAsk(val what: String) : Cmd()
+    data class PlanRemove(val text: String) : Cmd()
+    data class RunRoutine(val name: String) : Cmd()
+    data class Email(val who: String, val about: String?, val body: String?) : Cmd()
+    data class Ride(val place: String?) : Cmd()
     data class ReadChats(val who: String?) : Cmd()
     data class ReplyChat(val who: String?, val body: String?) : Cmd()
     data class TeachName(val who: String?) : Cmd()
@@ -70,6 +76,8 @@ sealed class DeleteTarget(val description: String) {
     object Notes : DeleteTarget("all your notes")
     object Reminders : DeleteTarget("all your reminders")
     object Notifications : DeleteTarget("all dismissible notifications")
+    data class Lesson(val item: com.skyla.assistant.brain.Lesson) : DeleteTarget("${item.name} on ${Planner.dayName(item.day)}")
+    data class Due(val item: com.skyla.assistant.brain.Due) : DeleteTarget(item.name)
     data class Reminder(val id: Int, val text: String) : DeleteTarget("the reminder to $text")
 }
 
@@ -101,6 +109,7 @@ sealed class Pending {
     }
     data class ChatBody(val key: String, val title: String) : Pending()
     data class ChatConfirm(val key: String, val title: String, val body: String) : Pending()
+    class PlanText : Pending()
     class TeachWho : Pending()
     data class TeachSample(val name: String, val left: Int, val learned: Int) : Pending()
     data class ClickConfirm(val pkg: String, val label: String) : Pending()

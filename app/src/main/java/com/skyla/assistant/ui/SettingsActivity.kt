@@ -308,6 +308,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ToggleRow("Ask before calling", "Off: I call straight away when I'm sure of the name. I always check when I'm not.", askCall) { askCall = it; Prefs.confirmCalls = it }
             }
 
+            Section("CLASSES AND DEADLINES") { ClassPlanner() }
+
+            Section("ROUTINES") { RoutineMaker() }
+
+            Section("ECO MODE") { SaverChoice() }
+
             Section("WHATSAPP") {
                 var mode by remember { mutableStateOf(Prefs.announceChats) }
                 var groups by remember { mutableStateOf(Prefs.announceGroups) }

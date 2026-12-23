@@ -121,6 +121,8 @@ object CommandParser {
                 return Cmd.InApp(appName(app.removeSuffix(" app")), it.groupValues[2].trim())
             }
         }
+        RoutineBook.find(t)?.let { return Cmd.RunRoutine(it) }
+        planner(t)?.let { return it }
         chats(t)?.let { return it }
         control(t)?.let { return it }
         routine(t)?.let { return it }
@@ -152,6 +154,25 @@ object CommandParser {
         return null
     }
 
+    private val weekday = "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+
+    private fun planner(t: String): Cmd? {
+        if (has(t, "^(brief me|(give me )?(my )?(morning |daily )?briefing|what('s| is) my day( look(ing)?)? like|how('s| is) my day( looking)?)( today)?$")) return Cmd.Routine("morning")
+        if (has(t, "^(what('s| is)|when('s| is)|tell me|do i have a)? ?(my |the )?next (class|lecture)$|^where is my next (class|lecture)$")) return Cmd.PlanAsk("next")
+        if (has(t, "^(what('s| is) due|(what are|show|list|tell me|read)( me)? (my )?(deadlines|assignments|quizzes|exams)|(my )?deadlines|(any|do i have any) (deadlines|quizzes|assignments|exams|quiz|assignment)|what (deadlines|quizzes|assignments|exams) do i have)( this week| coming up| soon| left)?$")) return Cmd.PlanAsk("due")
+        find(t, "^(?:what (?:classes|lectures) do i have|do i have (?:any )?(?:class|classes|lectures)|(?:what('s| is)|show|tell me|show me) my (?:schedule|timetable|classes)|(?:my )?(?:schedule|timetable|classes)|what are my classes|any classes)(?: for)?(?: on)?(?: (today|tomorrow|$weekday))?$")?.let { return Cmd.PlanAsk(it.groupValues[2].ifEmpty { "today" }) }
+        find(t, "^(?:remove|delete|cancel|drop) (?:the |my )?(?:class|lecture|deadline) (?:of |for )?(.+)$")?.let { return Cmd.PlanRemove(it.groupValues[1]) }
+        find(t, "^(?:remove|delete|cancel) (?:the |my )?(.+? (?:class|lecture|${Planner.KINDS}))$")?.let { return Cmd.PlanRemove(it.groupValues[1].removeSuffix(" class").removeSuffix(" lecture")) }
+        find(t, "^i(?: have|'ve)? (?:finished|submitted|completed|done)(?: with)? (?:the |my )?(.+? (?:${Planner.KINDS}))$")?.let { return Cmd.PlanRemove(it.groupValues[1]) }
+        if (has(t, "^(add|new) (a |my )?(class|classes|lecture|deadline|quiz|assignment|exam)$")) return Cmd.PlanAdd("")
+        if (has(t, "^add (a |an |my |the )?") && (has(t, "\\b(class|lecture)\\b") || has(t, "\\b(${Planner.KINDS})\\b")) && !has(t, "\\bnote\\b")) return Cmd.PlanAdd(t.replace(Regex("^add (a |an |my |the )?"), ""))
+        if (has(t, "^(i have|i've got|there is|there's) ") && (Planner.readDue(t) != null || (has(t, "\\b(class|lecture|every)\\b") && Planner.readLesson(t).isNotEmpty()))) return Cmd.PlanAdd(t.replace(Regex("^(i have|i've got|there is|there's) (a |an |my |the )?"), ""))
+        find(t, "^(?:write|draft|send|compose|start)(?: me)? (?:a |an )?(?:new )?e ?-?mail(?: to (.+?))?(?: about (.+?))?(?: (?:saying|that says) (.+))?$")?.let { return Cmd.Email(it.groupValues[1].trim(), it.groupValues[2].ifBlank { null }, it.groupValues[3].ifBlank { null }) }
+        find(t, "^email (.+?)(?: about (.+?))?(?: (?:saying|that) (.+))?$")?.let { return Cmd.Email(it.groupValues[1].trim(), it.groupValues[2].ifBlank { null }, it.groupValues[3].ifBlank { null }) }
+        find(t, "^(?:book|get|call|order)(?: me)? (?:a |an )?(?:ride|cab|taxi|rickshaw|uber|careem|yango|indrive)(?: to (?:the |my )?(.+))?$")?.let { return Cmd.Ride(it.groupValues[1].ifBlank { null }) }
+        return null
+    }
+
     private fun chats(t: String): Cmd? {
         val w = t.replace(Regex("(whats ?app|what's app|whatsup)"), "whatsapp")
         if (has(w, "^(read|check|show|any|hear)( me)?( my| the)?( new| unread| latest| last| recent)* whatsapp( messages?| texts?| chats?)?$") ||
@@ -167,6 +188,9 @@ object CommandParser {
     }
 
     private fun control(t: String): Cmd? {
+        find(t, "^(?:turn |switch |set )?(?:(on|off|auto) )?eco mode(?: to)?(?: (on|off|auto|automatic))?$")?.let {
+            return Cmd.Control("eco_" + it.groupValues[1].ifEmpty { it.groupValues[2] }.ifEmpty { "on" }.removeSuffix("matic"))
+        }
         if (has(t, "^(learn|teach you|let me teach you|i want to teach you) (a |my |some )?(new )?(contact )?names?$|^learn my contacts$")) return Cmd.TeachName(null)
         find(t, "^(?:learn|teach you|let me teach you) (?:how (?:i say|to say) |the name (?:of )?|to say )(.+)$")?.let { return Cmd.TeachName(stripArticles(it.groupValues[1])) }
         if (has(t, "^(stop listening|go to sleep|sleep mode|don't listen|do not listen|stop the wake word|(turn off|disable|pause) (the |your )?wake ?word|mute yourself|take a break)$")) return Cmd.Control("wake_off")

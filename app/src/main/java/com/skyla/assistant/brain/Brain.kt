@@ -279,6 +279,7 @@ object Brain {
                 text.startsWith("change it to ") || text.startsWith("say ") -> Actions.confirmChat(p.key, p.title, text.removePrefix("change it to ").removePrefix("say "))
                 else -> Reply("I left it unsent.")
             }
+            is Pending.PlanText -> Actions.planAdd(context, text)
             is Pending.TeachWho -> Actions.teach(context, text)
             is Pending.TeachSample -> Actions.teachSample(context, p, raw)
             is Pending.CallWho -> Actions.call(context, text.removePrefix("call ").removePrefix("my "))

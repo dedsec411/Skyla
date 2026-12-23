@@ -9,6 +9,8 @@ object Prefs {
     fun init(context: Context) {
         sp = context.getSharedPreferences("skyla", Context.MODE_PRIVATE)
         val originalEndpoint = aiBaseUrl
+        com.skyla.assistant.brain.Planner.load(str("planner", "")) { putStr("planner", it) }
+        com.skyla.assistant.brain.RoutineBook.load(str("routines", "")) { putStr("routines", it) }
         com.skyla.assistant.brain.NameBook.load(str("name_book", "")) { putStr("name_book", it) }
         kotlin.concurrent.thread(name = "skyla-key-migration") {
             ProviderKeys.migrate(sp, originalEndpoint)
@@ -64,6 +66,26 @@ object Prefs {
     var romanUrdu: Boolean
         get() = bool("roman_urdu", true)
         set(v) = putBool("roman_urdu", v)
+
+    var saverMode: String
+        get() = str("saver_mode", "auto")
+        set(v) = putStr("saver_mode", v)
+
+    var classLead: Int
+        get() = sp.getInt("class_lead", 10)
+        set(v) = sp.edit().putInt("class_lead", v).apply()
+
+    var autoBrief: Boolean
+        get() = bool("auto_brief", false)
+        set(v) = putBool("auto_brief", v)
+
+    var lastBriefDay: Int
+        get() = sp.getInt("last_brief_day", -1)
+        set(v) = sp.edit().putInt("last_brief_day", v).apply()
+
+    var beforeNight: String
+        get() = str("before_night", "")
+        set(v) = putStr("before_night", v)
 
     var announceChats: String
         get() = str("announce_chats", "headphones")

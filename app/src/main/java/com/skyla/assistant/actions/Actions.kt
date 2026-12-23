@@ -43,6 +43,10 @@ import com.skyla.assistant.access.Chat
 import com.skyla.assistant.access.ChatInbox
 import com.skyla.assistant.access.SkylaNotificationListener
 import com.skyla.assistant.brain.ChatTalk
+import com.skyla.assistant.brain.Due
+import com.skyla.assistant.brain.Lesson
+import com.skyla.assistant.brain.RoutineBook
+import com.skyla.assistant.brain.Planner
 import com.skyla.assistant.brain.NameBook
 import com.skyla.assistant.brain.Calc
 import com.skyla.assistant.brain.ClockTime
@@ -123,7 +127,7 @@ object Actions {
 
     private val informational = setOf(
         Cmd.Status::class, Cmd.Weather::class, Cmd.ReadNotifications::class, Cmd.ReadScreen::class,
-        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class
+        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class, Cmd.PlanAsk::class
     )
 
     fun isInformational(cmd: Cmd) = informational.contains(cmd::class)
@@ -230,6 +234,16 @@ object Actions {
             Prefs.userName = cmd.name
             Reply("Love it! I'll call you ${cmd.name} from now on.")
         }
+        is Cmd.PlanAdd -> planAdd(ctx, cmd.text)
+        is Cmd.PlanAsk -> Reply(Planner.describe(cmd.what))
+        is Cmd.PlanRemove -> when (val hit = Planner.match(cmd.text)) {
+            is Lesson -> confirmDelete(DeleteTarget.Lesson(hit))
+            is Due -> confirmDelete(DeleteTarget.Due(hit))
+            else -> Reply("I couldn't find ${cmd.text} in your classes or deadlines.")
+        }
+        is Cmd.RunRoutine -> runRoutine(ctx, cmd.name)
+        is Cmd.Email -> email(ctx, cmd)
+        is Cmd.Ride -> ride(ctx, cmd.place)
         is Cmd.ReadChats -> readChats(ctx, cmd.who)
         is Cmd.ReplyChat -> replyChat(ctx, cmd.who, cmd.body)
         is Cmd.TeachName -> teach(ctx, cmd.who)
@@ -250,6 +264,14 @@ object Actions {
             DeleteTarget.Notifications -> {
                 val listener = SkylaNotificationListener.instance ?: return Reply(Persona.notAllowed("notification access"))
                 if (!dry("clear notifications")) listener.clearAll()
+            }
+            is DeleteTarget.Lesson -> {
+                Planner.remove(target.item)
+                PlannerAlarms.schedule(ctx)
+            }
+            is DeleteTarget.Due -> {
+                Planner.remove(target.item)
+                PlannerAlarms.schedule(ctx)
             }
             is DeleteTarget.Reminder -> {
                 if (!Reminders.cancel(ctx, target.id, target.text)) return Reply("That reminder changed. Nothing was deleted.")
@@ -1204,56 +1226,153 @@ object Actions {
         return Reply(if (selfie) "Selfie time! Say cheese!" else if (video) "Lights, camera, action!" else "Say cheese!")
     }
 
+    fun plan(text: String): String? {
+        val t = text.lowercase()
+        val lessonFirst = Regex("\\b(class|classes|lecture|every)\\b").containsMatchIn(t)
+        val due = if (lessonFirst) null else Planner.readDue(text)
+        if (due != null) {
+            Planner.add(due)
+            return "Added ${due.name}, ${Planner.whenDue(due, Calendar.getInstance())}."
+        }
+        val lessons = Planner.readLesson(text)
+        if (lessons.isNotEmpty()) {
+            Planner.add(lessons)
+            val l = lessons.first()
+            return "Added ${l.name}, ${lessons.joinToString(" and ") { Planner.dayName(it.day) }} at ${Planner.time(l)}${l.room?.let { ", $it" } ?: ""}."
+        }
+        val late = Planner.readDue(text) ?: return null
+        Planner.add(late)
+        return "Added ${late.name}, ${Planner.whenDue(late, Calendar.getInstance())}."
+    }
+
+    fun planAdd(ctx: Context, text: String): Reply {
+        if (text.isBlank()) return Reply("Tell me the class or deadline with its day and time, like, DAA on Monday at nine.", expectReply = true, pending = Pending.PlanText())
+        val done = plan(text) ?: return Reply("I need a name, a day and a time. Like, CN quiz on Friday at ten.", expectReply = true, pending = Pending.PlanText())
+        PlannerAlarms.schedule(ctx)
+        return Reply(done)
+    }
+
+    private fun runRoutine(ctx: Context, name: String): Reply {
+        val steps = RoutineBook.all[name] ?: return Reply("I couldn't find that routine.")
+        val said = mutableListOf<String>()
+        val posts = mutableListOf<() -> Unit>()
+        for ((i, step) in steps.withIndex()) {
+            val cmd = RoutineBook.understand(step)
+            if (cmd == null || cmd is Cmd.RunRoutine || cmd is Cmd.Routine) {
+                said.add("I skipped $step.")
+                continue
+            }
+            val r = execute(ctx, cmd)
+            r.post?.let { posts.add(it) }
+            if (r.pending != null) {
+                val rest = steps.size - i - 1
+                return r.copy(say = (said + r.say).joinToString(" "), post = { posts.forEach { it() } }).also { if (rest > 0) SkylaLog.add("ROUTINE", "stopped at a question, $rest left") }
+            }
+            if (isInformational(cmd) || Regex("\\b(need|can't|couldn't|isn't)\\b").containsMatchIn(r.say)) said.add(r.say)
+        }
+        return Reply((listOf("${name.replaceFirstChar { it.uppercase() }}, done.") + said).joinToString(" "), post = if (posts.isEmpty()) null else ({ posts.forEach { it() } }))
+    }
+
+    private fun email(ctx: Context, cmd: Cmd.Email): Reply {
+        val name = if (cmd.who.isBlank()) null else ContactFinder.best(ctx, cmd.who)?.name ?: cmd.who
+        val address = when {
+            cmd.who.contains("@") -> cmd.who.replace(" ", "")
+            name != null -> ContactFinder.email(ctx, name)
+            else -> null
+        }
+        val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(address.orEmpty(), "@")))
+            .putExtra(Intent.EXTRA_SUBJECT, cmd.about?.replaceFirstChar { it.uppercase() }.orEmpty())
+            .putExtra(Intent.EXTRA_TEXT, cmd.body?.replaceFirstChar { it.uppercase() }.orEmpty())
+        if (dry("email draft")) return Reply("Test mode. I didn't open the draft.")
+        start(ctx, i)
+        return Reply(if (address != null || name == null) "Here's the draft. Check it and tap send." else "Here's the draft. I don't have an email for $name, so add that yourself.")
+    }
+
+    private fun ride(ctx: Context, place: String?): Reply {
+        val app = listOf("inDrive", "Yango", "Careem", "Uber", "Bykea").firstNotNullOfOrNull { n -> AppIndex.ranked(ctx, n.lowercase())?.takeIf { it.second >= 0.95f }?.first }
+            ?: return Reply("I don't see a ride app on this phone.")
+        start(ctx, AppIndex.launchIntent(ctx, app))
+        return Reply("Opening ${app.label}. ${if (place != null) "Set your drop-off to $place and confirm" else "Pick your drop-off and confirm"} the ride yourself.")
+    }
+
+    private fun remember(ctx: Context) {
+        if (Prefs.beforeNight.isNotBlank() || dryRun) return
+        val cr = ctx.contentResolver
+        val mode = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 1)
+        val level = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128)
+        val filter = ctx.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: 1
+        Prefs.beforeNight = "$mode|$level|$filter"
+    }
+
+    private fun night(ctx: Context): Reply {
+        val parts = mutableListOf("Good night${if (Prefs.userName.isNotBlank()) ", ${Prefs.userName}" else ""}!")
+        if (dry("night routine")) return Reply("Test mode. I didn't change your settings.")
+        remember(ctx)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm != null && nm.isNotificationPolicyAccessGranted) {
+            val alarmsRing = Build.VERSION.SDK_INT < 28 || ((runCatching { nm.notificationPolicy?.priorityCategories }.getOrNull() ?: 0) and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS) != 0
+            nm.setInterruptionFilter(if (alarmsRing) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALARMS)
+            parts.add("Do Not Disturb is on, alarms still ring.")
+        } else parts.add("I can't silence the phone until you allow Do Not Disturb access.")
+        if (Settings.System.canWrite(ctx)) {
+            Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 8)
+            parts.add("Screen dimmed.")
+        }
+        val now = Calendar.getInstance()
+        val day = if (now.get(Calendar.HOUR_OF_DAY) < 5) Planner.today(now) else Planner.today(now) % 7 + 1
+        Planner.on(day).firstOrNull()?.let { parts.add("Your first class is ${Planner.line(it)}.") }
+        val next = ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock
+        if (next != null && next.triggerTime - System.currentTimeMillis() < 16 * 3_600_000L) {
+            parts.add("Your alarm is at ${Planner.time(next.triggerTime)}. Sleep well!")
+            return Reply(parts.joinToString(" "))
+        }
+        parts.add("There's no alarm set. What time should I wake you?")
+        return Reply(parts.joinToString(" "), expectReply = true, pending = Pending.AlarmTime("Wake up"))
+    }
+
+    private fun briefing(ctx: Context): String {
+        val parts = mutableListOf<String>()
+        val now = Calendar.getInstance()
+        if (!dryRun) {
+            Prefs.lastBriefDay = now.get(Calendar.DAY_OF_YEAR)
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            val old = Prefs.beforeNight.split("|").mapNotNull { it.toIntOrNull() }
+            if (old.size == 3) {
+                if (Settings.System.canWrite(ctx)) {
+                    Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, old[1])
+                    Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, old[0])
+                }
+                if (nm != null && nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(old[2].coerceAtLeast(1))
+                Prefs.beforeNight = ""
+            }
+        }
+        parts.add(Persona.greeting().substringBefore("!") + "!")
+        parts.add(status(ctx, "time").say)
+        if (Net.isOnline(ctx)) runCatching { parts.add(Knowledge.weather(ctx, null)) }
+        if (Planner.lessons.isNotEmpty()) {
+            val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+            val left = Planner.on(Planner.today(now)).filter { it.start > minute }
+            parts.add(if (Planner.on(Planner.today(now)).isEmpty()) "No classes today." else if (left.isEmpty()) "No more classes today." else "${left.size} ${if (left.size == 1) "class" else "classes"} today, first is ${Planner.line(left.first())}.")
+        }
+        val soon = Planner.open().filter { it.at - now.timeInMillis < 3 * 86_400_000L }
+        if (soon.isNotEmpty()) parts.add("Coming up: ${soon.take(3).joinToString(", ") { "${it.name} ${Planner.whenDue(it, now)}" }}.")
+        val reminders = Reminders.upcoming().filter { it.at - now.timeInMillis < 18 * 3_600_000L }
+        if (reminders.isNotEmpty()) parts.add("${reminders.size} reminder${if (reminders.size > 1) "s" else ""}, first is ${reminders[0].text}.")
+        SkylaNotificationListener.instance?.let { l ->
+            val missed = l.missedCalls().filter { it.isNotBlank() }
+            if (missed.isNotEmpty()) parts.add("You missed a call from ${missed.distinct().take(3).joinToString(" and ")}.")
+            val chats = l.chats().size
+            if (chats > 0) parts.add("$chats unread WhatsApp ${if (chats == 1) "chat" else "chats"}.")
+        }
+        parts.add(status(ctx, "battery").say)
+        return parts.joinToString(" ")
+    }
+
     private fun routine(ctx: Context, name: String): Reply {
         return when (name) {
-            "morning" -> {
-                val parts = mutableListOf<String>()
-                parts.add(Persona.greeting().substringBefore("!") + "!")
-                parts.add(status(ctx, "time").say)
-                if (Net.isOnline(ctx)) {
-                    try {
-                        parts.add(Knowledge.weather(ctx, null))
-                    } catch (_: Throwable) {
-                    }
-                }
-                val today = Reminders.upcoming().filter { it.at - System.currentTimeMillis() < 18 * 3600_000L }
-                if (today.isNotEmpty()) parts.add("You have ${today.size} reminder${if (today.size > 1) "s" else ""} today, first one: ${today[0].text}.")
-                parts.add(status(ctx, "battery").say)
-                val nm = ctx.getSystemService(NotificationManager::class.java)
-                if (nm != null && nm.isNotificationPolicyAccessGranted && nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL) {
-                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-                    parts.add("I turned off Do Not Disturb.")
-                }
-                parts.add("Let's make today awesome!")
-                Reply(parts.joinToString(" "))
-            }
-            "night" -> {
-                val parts = mutableListOf("Good night${if (Prefs.userName.isNotBlank()) ", ${Prefs.userName}" else ""}!")
-                val nm = ctx.getSystemService(NotificationManager::class.java)
-                if (nm != null && nm.isNotificationPolicyAccessGranted) {
-                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-                    parts.add("Do Not Disturb is on.")
-                }
-                if (Settings.System.canWrite(ctx)) {
-                    Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-                    Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 8)
-                    parts.add("Screen dimmed.")
-                }
-                val next = ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock
-                if (next != null) {
-                    val c = Calendar.getInstance().apply { timeInMillis = next.triggerTime }
-                    val today = Calendar.getInstance()
-                    val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
-                    val day = when {
-                        c.get(Calendar.YEAR) == today.get(Calendar.YEAR) && c.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> "today"
-                        c.get(Calendar.YEAR) == tomorrow.get(Calendar.YEAR) && c.get(Calendar.DAY_OF_YEAR) == tomorrow.get(Calendar.DAY_OF_YEAR) -> "tomorrow"
-                        else -> java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(c.time)
-                    }
-                    parts.add("Your next alarm is ${Words.spokenTime(c)} $day.")
-                } else parts.add("You don't have an alarm set, by the way.")
-                parts.add("Sweet dreams!")
-                Reply(parts.joinToString(" "))
-            }
+            "morning" -> Reply(briefing(ctx))
+            "night" -> night(ctx)
             "focus" -> {
                 val nm = ctx.getSystemService(NotificationManager::class.java)
                 val dnd = nm != null && nm.isNotificationPolicyAccessGranted
@@ -1299,6 +1418,15 @@ object Actions {
     }
 
     private fun control(ctx: Context, what: String): Reply = when (what) {
+        "eco_on", "eco_off", "eco_auto" -> {
+            Prefs.saverMode = if (what == "eco_on") "always" else what.removePrefix("eco_")
+            com.skyla.assistant.service.SkylaService.send(ctx, com.skyla.assistant.service.SkylaService.ACTION_REFRESH)
+            Reply(when (Prefs.saverMode) {
+                "always" -> "Eco mode on. I'll only listen for my name while the screen is on."
+                "off" -> "Eco mode off."
+                else -> "Eco mode is automatic. It starts at 20 percent."
+            })
+        }
         "wake_off" -> {
             Prefs.wakeEnabled = false
             Reply("Okay, I'll stop listening for my name. Tap my orb whenever you need me!")
