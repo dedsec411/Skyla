@@ -10,9 +10,12 @@ class SkylaApp : Application() {
         instance = this
         Prefs.init(this)
         Notifs.createChannels(this)
-        try {
-            getExternalFilesDir("tests")
-        } catch (_: Throwable) {
+        if (BuildConfig.DEBUG) {
+            try {
+                getExternalFilesDir("tests")
+            } catch (_: Exception) {
+                // Test storage is optional.
+            }
         }
     }
 

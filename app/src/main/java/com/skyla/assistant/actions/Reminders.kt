@@ -60,6 +60,13 @@ object Reminders {
         save(list().filter { it.id != id })
     }
 
+    fun cancel(context: Context, id: Int, text: String): Boolean {
+        val item = upcoming().singleOrNull { it.id == id && it.text == text } ?: return false
+        if (!Actions.dryRun) context.getSystemService(AlarmManager::class.java)?.cancel(pi(context, item))
+        remove(id)
+        return true
+    }
+
     fun clear(context: Context) {
         if (Actions.dryRun) {
             save(emptyList())
@@ -109,6 +116,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val n = NotificationCompat.Builder(context, Notifs.CH_REMIND)
             .setSmallIcon(R.drawable.ic_skyla_core)
             .setContentTitle("Skyla reminder")
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -119,7 +127,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val canPost = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (canPost) context.getSystemService(NotificationManager::class.java)?.notify(id, n)
-        if (SkylaService.running) {
+        if (SkylaService.running && !com.skyla.assistant.ui.UnlockGate.needsUnlock(context)) {
             SkylaService.send(context, SkylaService.ACTION_SAY, "Hey! Just reminding you: $text")
         }
     }

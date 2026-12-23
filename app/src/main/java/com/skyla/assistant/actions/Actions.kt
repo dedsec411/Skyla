@@ -43,6 +43,8 @@ import com.skyla.assistant.access.SkylaNotificationListener
 import com.skyla.assistant.brain.Calc
 import com.skyla.assistant.brain.ClockTime
 import com.skyla.assistant.brain.Cmd
+import com.skyla.assistant.brain.CommandPolicy
+import com.skyla.assistant.brain.DeleteTarget
 import com.skyla.assistant.brain.Pending
 import com.skyla.assistant.brain.Persona
 import com.skyla.assistant.brain.Reply
@@ -64,6 +66,12 @@ import kotlin.math.roundToInt
 
 object Actions {
     private val main = Handler(Looper.getMainLooper())
+    @Volatile private var deferredSession = Any()
+
+    fun cancelDeferred() {
+        deferredSession = Any()
+        SkylaAccessibilityService.pendingWhatsAppSend = null
+    }
     @Volatile private var torchOn = false
     @Volatile var dryRun = false
 
@@ -72,21 +80,18 @@ object Actions {
         return dryRun
     }
 
-    private fun mask(number: String) = if (number.length > 3) "*".repeat(number.length - 2) + number.takeLast(2) else "**"
+
     private var torchRegistered = false
 
     fun granted(ctx: Context, perm: String) = ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
 
     fun start(ctx: Context, intent: Intent): Boolean {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (UnlockGate.needsUnlock(ctx)) {
-            UnlockGate.queue(ctx, intent)
-            return true
-        }
+        if (UnlockGate.needsUnlock(ctx)) return false
         return launchDirect(ctx, intent)
     }
 
     fun launchDirect(ctx: Context, intent: Intent): Boolean {
+        if (UnlockGate.needsUnlock(ctx)) return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             val acc = SkylaAccessibilityService.instance
@@ -118,20 +123,21 @@ object Actions {
 
     fun isInformational(cmd: Cmd) = informational.contains(cmd::class)
 
-    fun execute(ctx: Context, cmd: Cmd, fromAi: Boolean = false): Reply {
+    fun execute(ctx: Context, cmd: Cmd): Reply {
+        if (UnlockGate.needsUnlock(ctx) && !CommandPolicy.allowedWhileLocked(cmd)) return CommandPolicy.unlockRequired()
         return try {
-            run(ctx, cmd, fromAi)
+            run(ctx, cmd)
         } catch (t: Throwable) {
             SkylaLog.error("ACTION", t)
             Reply(Persona.error())
         }
     }
 
-    private fun run(ctx: Context, cmd: Cmd, fromAi: Boolean): Reply = when (cmd) {
+    private fun run(ctx: Context, cmd: Cmd): Reply = when (cmd) {
         is Cmd.OpenApp -> openApp(ctx, cmd.name)
         is Cmd.Call -> call(ctx, cmd.who)
-        is Cmd.Sms -> sms(ctx, cmd, fromAi)
-        is Cmd.WhatsApp -> whatsapp(ctx, cmd, fromAi)
+        is Cmd.Sms -> sms(ctx, cmd)
+        is Cmd.WhatsApp -> whatsapp(ctx, cmd)
         is Cmd.WaCall -> waCall(ctx, cmd.who, cmd.video)
         is Cmd.InApp -> inApp(ctx, cmd)
         is Cmd.ReadSms -> readSms(ctx)
@@ -143,16 +149,17 @@ object Actions {
         is Cmd.Timer -> timer(ctx, cmd.seconds)
         is Cmd.Reminder -> reminder(ctx, cmd)
         is Cmd.ListReminders -> listReminders()
-        is Cmd.CancelReminders -> {
-            Reminders.clear(ctx)
-            Reply("All your reminders are cleared!")
+        is Cmd.CancelReminders -> confirmDelete(DeleteTarget.Reminders)
+        is Cmd.CancelReminder -> {
+            val match = Reminders.upcoming().singleOrNull {
+                cmd.text.isBlank() || it.text.equals(youify(cmd.text), ignoreCase = true)
+            }
+            if (match == null) Reply("Please give the exact text of one upcoming reminder. Nothing was deleted.")
+            else confirmDelete(DeleteTarget.Reminder(match.id, match.text))
         }
         is Cmd.Note -> note(cmd.text)
         is Cmd.ReadNotes -> readNotes()
-        is Cmd.ClearNotes -> {
-            Notes.clear()
-            Reply("Poof! Your notes are cleared.")
-        }
+        is Cmd.ClearNotes -> confirmDelete(DeleteTarget.Notes)
         is Cmd.Flashlight -> flashlight(ctx, cmd.on)
         is Cmd.Volume -> volume(ctx, cmd)
         is Cmd.Brightness -> brightness(ctx, cmd)
@@ -160,16 +167,12 @@ object Actions {
         is Cmd.Ringer -> ringer(ctx, cmd.mode)
         is Cmd.Media -> media(ctx, cmd.op)
         is Cmd.PlayMusic -> playMusic(ctx, cmd.query)
-        is Cmd.Status -> status(ctx, cmd.what)
+        is Cmd.Status -> status(ctx, cmd.what).also { result ->
+            com.skyla.assistant.core.Armour.status(ctx, cmd.what, result.say)
+        }
         is Cmd.Global -> global(ctx, cmd.what)
         is Cmd.ReadNotifications -> readNotifications(ctx)
-        is Cmd.ClearNotifications -> {
-            val l = SkylaNotificationListener.instance
-            if (l == null) Reply(Persona.notAllowed("notification access")) else {
-                if (!dry("clear notifications")) l.clearAll()
-                Reply("Notifications cleared! Fresh start.")
-            }
-        }
+        is Cmd.ClearNotifications -> confirmDelete(DeleteTarget.Notifications)
         is Cmd.Click -> click(cmd.target)
         is Cmd.Scroll -> {
             val a = acc()
@@ -223,7 +226,28 @@ object Actions {
             Reply("Love it! I'll call you ${cmd.name} from now on.")
         }
         is Cmd.Control -> control(ctx, cmd.what)
-        is Cmd.Cancel -> Reply(Persona.cancelled())
+        is Cmd.Cancel -> { AppAgent.stop(); Reply(Persona.cancelled()) }
+    }
+
+    private fun confirmDelete(target: DeleteTarget) = Reply(
+        "Clear ${target.description}? Say yes to confirm.",
+        expectReply = true, pending = Pending.DeleteConfirm(target)
+    )
+
+    fun deleteConfirmed(ctx: Context, target: DeleteTarget): Reply {
+        if (UnlockGate.needsUnlock(ctx)) return CommandPolicy.unlockRequired()
+        when (target) {
+            DeleteTarget.Notes -> Notes.clear()
+            DeleteTarget.Reminders -> Reminders.clear(ctx)
+            DeleteTarget.Notifications -> {
+                val listener = SkylaNotificationListener.instance ?: return Reply(Persona.notAllowed("notification access"))
+                if (!dry("clear notifications")) listener.clearAll()
+            }
+            is DeleteTarget.Reminder -> {
+                if (!Reminders.cancel(ctx, target.id, target.text)) return Reply("That reminder changed. Nothing was deleted.")
+            }
+        }
+        return Reply("Cleared ${target.description}.")
     }
 
     private fun openApp(ctx: Context, name: String): Reply {
@@ -267,23 +291,36 @@ object Actions {
     }
 
     fun waCall(ctx: Context, who: String, video: Boolean): Reply {
-        val pkg = whatsappPackage(ctx) ?: return Reply("WhatsApp isn't installed on this phone.")
+        if (whatsappPackage(ctx) == null) return Reply("WhatsApp isn't installed on this phone.")
         if (who.isBlank()) return Reply("Who should I call on WhatsApp?", expectReply = true, pending = Pending.WaCallWho(video))
         if (!ContactFinder.hasPermission(ctx)) return Reply(Persona.notAllowed("your contacts"))
         val r = pickContact(ctx, who, if (video) "wavideo" else "wacall", null)
         if (r is Reply) return r
         val hit = r as ContactHit
-        return waCallTo(ctx, hit.name, hit.number, video, pkg)
+        return confirmCall(hit.name, hit.number, video)
     }
 
-    fun waCallTo(ctx: Context, name: String, number: String, video: Boolean, pkgIn: String? = null): Reply {
-        val pkg = pkgIn ?: whatsappPackage(ctx) ?: return Reply("WhatsApp isn't installed on this phone.")
+    fun confirmCall(name: String, number: String, video: Boolean? = null): Reply {
+        val kind = when (video) {
+            null -> "Call"
+            true -> "Make a WhatsApp video call to"
+            false -> "Make a WhatsApp voice call to"
+        }
+        return Reply("$kind $name, number ending in ${number.takeLast(4)}? Say yes to confirm.",
+            expectReply = true, pending = Pending.CallConfirm(name, number, video))
+    }
+
+    fun placeConfirmedCall(ctx: Context, call: Pending.CallConfirm): Reply {
+        if (UnlockGate.needsUnlock(ctx)) return CommandPolicy.unlockRequired()
+        val (name, number, video) = call
+        if (video == null) return dial(ctx, name, number)
+        val pkg = whatsappPackage(ctx) ?: return Reply("WhatsApp isn't installed on this phone.")
         val base = if (pkg == "com.whatsapp.w4b") "vnd.android.cursor.item/vnd.com.whatsapp.w4b" else "vnd.android.cursor.item/vnd.com.whatsapp"
         val mime = base + if (video) ".video.call" else ".voip.call"
         val rowId = whatsappDataRow(ctx, name, number, mime) ?: return Reply("I can't see $name on WhatsApp. Want me to place a normal call instead? Just say call $name.")
         val kind = if (video) "Video calling" else "Calling"
         return Reply("$kind $name on WhatsApp!", post = {
-            if (!dry("whatsapp ${if (video) "video" else "voice"} call $name ${mask(number)}")) {
+            if (!dry("whatsapp ${if (video) "video" else "voice"} call")) {
                 val i = Intent(Intent.ACTION_VIEW)
                     .setDataAndType(android.content.ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, rowId), mime)
                     .setPackage(pkg)
@@ -321,14 +358,17 @@ object Actions {
         val app = AppIndex.match(ctx, cmd.app) ?: return Reply("I couldn't find ${cmd.app} on your phone.")
         if (OrbitLayers.isBankingApp(app)) return Reply("I don't work inside banking or payment apps, for your safety. I can open ${app.label} for you though.")
         if (com.skyla.assistant.access.SkylaAccessibilityService.instance == null) return Reply("I need my accessibility access to work inside apps. Turn it on in my setup, then ask again!")
+        if (com.skyla.assistant.brain.OnlineBrain.coolingDown()) return Reply("This AI provider is cooling down. Try later or select another provider in Settings.")
         if (!Prefs.aiEnabled || Prefs.aiKey.isBlank() || !com.skyla.assistant.core.Net.isOnline(ctx)) {
             return Reply("Working inside ${app.label} needs my online brain, and it isn't available right now. I'll just open ${app.label}.", post = { start(ctx, AppIndex.launchIntent(ctx, app)) })
         }
         Regex("^send a message to (.+)$").find(cmd.goal)?.let { m ->
             if (!cmd.goal.contains(" saying ")) return Reply("What should I say to ${m.groupValues[1]}?", expectReply = true, pending = Pending.InAppBody(cmd.app, cmd.goal))
         }
-        SkylaLog.add("AGENT", "goal in ${app.label}: ${cmd.goal}")
-        return Reply("On it! Doing that in ${app.label}.", post = { AppAgent.start(ctx, app, cmd.goal) })
+        val endpoint = Prefs.aiBaseUrl
+        if (!Prefs.canShareScreen(endpoint)) return Reply("To work inside apps, enable screen sharing for this provider in Skyla settings.")
+        SkylaLog.add("AGENT", "starting approved app task")
+        return Reply("On it! Doing that in ${app.label}.", post = { AppAgent.start(ctx, app, cmd.goal, endpoint) })
     }
 
     fun call(ctx: Context, who: String): Reply {
@@ -338,12 +378,12 @@ object Actions {
         val r = pickContact(ctx, who, "call", null)
         if (r is Reply) return r
         val hit = r as ContactHit
-        return dial(ctx, hit.name, hit.number)
+        return confirmCall(hit.name, hit.number)
     }
 
-    fun dial(ctx: Context, name: String, number: String): Reply {
+    private fun dial(ctx: Context, name: String, number: String): Reply {
         return Reply("Calling $name!", post = {
-            if (!dry("call $name ${mask(number)}")) {
+            if (!UnlockGate.needsUnlock(ctx) && !dry("call")) {
                 val ok = try {
                     val tm = ctx.getSystemService(TelecomManager::class.java)
                     tm.placeCall(Uri.fromParts("tel", number, null), Bundle())
@@ -357,7 +397,7 @@ object Actions {
         })
     }
 
-    private fun sms(ctx: Context, cmd: Cmd.Sms, fromAi: Boolean): Reply {
+    private fun sms(ctx: Context, cmd: Cmd.Sms): Reply {
         if (!ContactFinder.hasPermission(ctx)) return Reply(Persona.notAllowed("your contacts"))
         var body = cmd.body
         val hit: ContactHit
@@ -371,20 +411,18 @@ object Actions {
             if (r is Reply) return r
             hit = r as ContactHit
         }
-        return smsTo(ctx, hit.name, hit.number, body, fromAi)
+        return smsTo(ctx, hit.name, hit.number, body)
     }
 
-    fun smsTo(ctx: Context, name: String, number: String, body: String?, fromAi: Boolean): Reply {
+    fun smsTo(ctx: Context, name: String, number: String, body: String?): Reply {
         if (body.isNullOrBlank()) return Reply("What should I say to $name?", expectReply = true, pending = Pending.SmsBody(name, number))
-        if (Prefs.confirmMessages && !fromAi) {
-            return Reply("Texting $name: $body. Should I send it?", expectReply = true, pending = Pending.SmsConfirm(name, number, body))
-        }
-        return sendSms(ctx, name, number, body)
+        return Reply("Texting $name: $body. Should I send it?", expectReply = true, pending = Pending.SmsConfirm(name, number, body))
     }
 
     fun sendSms(ctx: Context, name: String, number: String, body: String): Reply {
+        if (UnlockGate.needsUnlock(ctx)) return CommandPolicy.unlockRequired()
         if (!granted(ctx, Manifest.permission.SEND_SMS)) return Reply(Persona.notAllowed("sending texts"))
-        if (dry("sms to $name ${mask(number)}: ${body.length} chars")) return Reply("Sent to $name!")
+        if (dry("sms")) return Reply("Sent to $name!")
         return try {
             val sm: SmsManager = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else {
                 @Suppress("DEPRECATION")
@@ -404,7 +442,7 @@ object Actions {
         return listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { pm.getLaunchIntentForPackage(it) != null }
     }
 
-    private fun whatsapp(ctx: Context, cmd: Cmd.WhatsApp, fromAi: Boolean): Reply {
+    private fun whatsapp(ctx: Context, cmd: Cmd.WhatsApp): Reply {
         if (whatsappPackage(ctx) == null) return Reply("WhatsApp isn't installed on this phone.")
         if (!ContactFinder.hasPermission(ctx)) return Reply(Persona.notAllowed("your contacts"))
         var body = cmd.body
@@ -419,24 +457,22 @@ object Actions {
             if (r is Reply) return r
             hit = r as ContactHit
         }
-        return waTo(ctx, hit.name, hit.number, body, fromAi)
+        return waTo(ctx, hit.name, hit.number, body)
     }
 
-    fun waTo(ctx: Context, name: String, number: String, body: String?, fromAi: Boolean): Reply {
+    fun waTo(ctx: Context, name: String, number: String, body: String?): Reply {
         if (body.isNullOrBlank()) return Reply("What should I send $name on WhatsApp?", expectReply = true, pending = Pending.WaBody(name, number))
-        if (Prefs.confirmMessages && !fromAi) {
-            return Reply("WhatsApp to $name: $body. Send it?", expectReply = true, pending = Pending.WaConfirm(name, number, body))
-        }
-        return sendWa(ctx, name, number, body)
+        return Reply("WhatsApp to $name: $body. Send it?", expectReply = true, pending = Pending.WaConfirm(name, number, body))
     }
 
     fun sendWa(ctx: Context, name: String, number: String, body: String): Reply {
+        if (UnlockGate.needsUnlock(ctx)) return CommandPolicy.unlockRequired()
         val pkg = whatsappPackage(ctx) ?: return Reply("WhatsApp isn't installed on this phone.")
         val intl = ContactFinder.internationalize(ctx, number)
         val auto = acc() != null
-        if (dry("whatsapp to $name ${mask(intl)}: ${body.length} chars, autoSend=$auto")) return Reply("Sending it to $name on WhatsApp!")
-        return Reply(if (auto) "Sending it to $name on WhatsApp!" else "Opening WhatsApp with your message to $name. Just hit send!", post = {
-            if (auto) SkylaAccessibilityService.pendingWhatsAppSend = System.currentTimeMillis()
+        if (dry("whatsapp draft")) return Reply("Opening WhatsApp for $name. Check the draft if it stays unsent.")
+        return Reply(if (auto) "Opening WhatsApp for $name. Check the draft if it stays unsent." else "Opening WhatsApp with your message to $name. Just hit send!", post = {
+            if (auto) SkylaAccessibilityService.pendingWhatsAppSend = SkylaAccessibilityService.WhatsAppDraft(pkg, name, body, System.currentTimeMillis())
             start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$intl&text=" + Uri.encode(body))).setPackage(pkg))
         })
     }
@@ -695,23 +731,26 @@ object Actions {
                 return Reply("Auto rotate $word!")
             }
         }
-        if (what in setOf("wifi", "data", "airplane", "hotspot") && dry("toggle $what -> $word")) return Reply("Turning $name $word!")
+        if (dry("system toggle")) return Reply("Test mode. Settings unchanged.")
         val a = acc()
         val labels = tileLabels[what]
-        if (a != null && labels != null) {
-            return Reply("Turning $name $word!", post = {
-                thread {
-                    val reached = { state(ctx, what)?.let { it == target } }
-                    var ok = a.toggleQuickTile(labels, reached)
-                    if (!ok) {
-                        main.post { openPanel(ctx, what) }
-                        ok = a.flipSettingsSwitch(reached)
-                        if (ok) {
-                            Thread.sleep(400)
-                            a.global(AccessibilityService.GLOBAL_ACTION_BACK)
+        if (a != null && labels != null && cur != null) {
+            val session = deferredSession
+            fun active() = session === deferredSession && !UnlockGate.needsUnlock(ctx)
+            return Reply("I'll try turning $name $word.", post = {
+                thread(name = "skyla-toggle") {
+                    val ok = try {
+                        a.toggleQuickTile(labels, ::active) { state(ctx, what)?.let { it == target } }
+                    } catch (e: Exception) {
+                        SkylaLog.error("TILE", e)
+                        false
+                    }
+                    if (!ok) main.post {
+                        if (active()) {
+                            openPanel(ctx, what)
+                            SkylaVoice.speak(ctx, "I couldn't verify $name. Please check the switch.")
                         }
                     }
-                    if (!ok) main.post { SkylaVoice.speak(ctx, "I couldn't flip $name myself. Tap the switch for me!") }
                 }
             })
         }
@@ -960,16 +999,14 @@ object Actions {
             else -> ""
         }
         return when (what) {
-            "lock", "power" -> if (dryRun) {
-                dry("global $what")
-                Reply(say)
+            "lock", "power", "screenshot" -> if (dry("global $what")) {
+                Reply("Test mode. No action taken.")
             } else Reply(say, post = {
                 SkylaOverlay.current?.hide()
-                main.postDelayed({ a.global(action) }, 450)
-            })
-            "screenshot" -> Reply(say, post = {
-                SkylaOverlay.current?.hide()
-                main.postDelayed({ a.global(action) }, 450)
+                val session = deferredSession
+                main.postDelayed({
+                    if (session === deferredSession && !UnlockGate.needsUnlock(ctx)) a.global(action)
+                }, 450)
             })
             else -> {
                 a.global(action)
@@ -1002,7 +1039,14 @@ object Actions {
 
     private fun click(target: String): Reply {
         val a = acc() ?: return Reply(Persona.needAccess())
-        return if (a.clickText(target)) Reply("") else Reply("I can't find $target on the screen.")
+        val pkg = a.currentPackage()
+        if (!a.canClick(pkg, target)) return Reply("I couldn't verify that button on this screen.")
+        return Reply("Tap $target in $pkg? Say yes to confirm.", true, pending = Pending.ClickConfirm(pkg, target))
+    }
+
+    fun clickConfirmed(p: Pending.ClickConfirm): Reply {
+        if (dry("click confirmed")) return Reply("Test mode. I didn't tap.")
+        return if (acc()?.clickText(p.pkg, p.label) == true) Reply("") else Reply("The screen changed, so I stopped.")
     }
 
     private fun openSettings(ctx: Context, page: String): Reply {

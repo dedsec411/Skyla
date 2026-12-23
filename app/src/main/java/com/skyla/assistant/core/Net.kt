@@ -39,6 +39,7 @@ object Net {
 
     fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 30000): String {
         val c = URL(url).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
         c.requestMethod = "POST"
         c.connectTimeout = timeoutMs
         c.readTimeout = timeoutMs

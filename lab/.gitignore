@@ -1,0 +1,11 @@
+results_*/
+*.apk*
+*.jks
+*.keystore
+*.properties
+*.flag
+*.zip
+platform-tools/
+__pycache__/
+*.log
+probe*.txt

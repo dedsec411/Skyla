@@ -1,5 +1,7 @@
 package com.skyla.assistant.voice
 
+import com.skyla.assistant.core.ArmourAudio
+
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -264,11 +266,12 @@ object SkylaVoice {
     private fun speakNeural(text: String): Boolean {
         val engine = tts ?: return false
         val sr = engine.sampleRate()
+        val device = ArmourAudio.output
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val at = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setUsage(if (device != null) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
@@ -283,6 +286,7 @@ object SkylaVoice {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         track = at
+        if (device != null) runCatching { at.setPreferredDevice(device) }
         try {
             at.playbackParams = PlaybackParams().setPitch(Prefs.voicePitch.coerceIn(0.8f, 1.4f)).setSpeed(1.0f)
         } catch (_: Throwable) {
@@ -294,6 +298,7 @@ object SkylaVoice {
         val player = Thread({
             try {
                 at.play()
+                var lastOutput = -1
                 val block = 1024
                 var first = true
                 while (true) {
@@ -313,6 +318,13 @@ object SkylaVoice {
                         }
                         SkylaState.level((sqrt(acc / (e - i)).toFloat() * 4f).coerceIn(0f, 1f))
                         at.write(pcm, i, e - i)
+                        if (com.skyla.assistant.BuildConfig.DEBUG) {
+                            val type = runCatching { at.routedDevice?.type }.getOrNull() ?: 0
+                            if (lastOutput != type) {
+                                android.util.Log.i("SkylaArmour", "output_type=$type")
+                                lastOutput = type
+                            }
+                        }
                         written += (e - i)
                         i = e
                     }
@@ -412,18 +424,23 @@ object SkylaVoice {
             }
         })
         val params = Bundle()
+        t.setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(voiceUsage()).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         t.speak(text, TextToSpeech.QUEUE_FLUSH, params, "skyla")
         latch.await(30, TimeUnit.SECONDS)
     }
 
     private var focusRequest: AudioFocusRequest? = null
 
+    private fun voiceUsage() = if (ArmourAudio.output != null) AudioAttributes.USAGE_VOICE_COMMUNICATION
+        else AudioAttributes.USAGE_ASSISTANT
+
     private fun requestFocus(context: Context): Boolean {
         val am = context.getSystemService(AudioManager::class.java) ?: return false
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setUsage(voiceUsage())
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )

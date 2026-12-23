@@ -1,5 +1,7 @@
 package com.skyla.assistant.ears
 
+import com.skyla.assistant.core.ArmourAudio
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -19,8 +21,10 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import com.skyla.assistant.brain.CommandEndpoint
 import com.skyla.assistant.brain.CommandParser
 import com.skyla.assistant.core.Prefs
 import com.skyla.assistant.core.SkylaLog
@@ -36,17 +40,26 @@ class ListenEngine(context: Context, private val listener: Listener) {
         fun onEngineError(message: String)
     }
 
-    enum class Phase { IDLE, WAKE, COMMAND, PAUSED }
+    enum class Phase { IDLE, WAKE, COMMAND, ENROLL, PAUSED }
 
     private val ctx = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     @Volatile var phase = Phase.IDLE
         private set
     @Volatile private var running = false
+    @Volatile private var generation = 0
+
+    // Discard callbacks from audio captured before cancellation or a new turn.
+    @Synchronized private fun advance(session: Int, next: Phase): Boolean {
+        if (generation != session || !running) return false
+        phase = next
+        return true
+    }
     @Volatile private var resetKws = true
     @Volatile private var newCommand = false
     @Volatile private var pendingReplay: FloatArray? = null
     @Volatile private var commandFromWake = false
+    @Volatile private var answering = false
     private var thread: Thread? = null
     private var kws: KeywordSpotter? = null
     private var kwsStream: OnlineStream? = null
@@ -54,6 +67,23 @@ class ListenEngine(context: Context, private val listener: Listener) {
     private var asr: OnlineRecognizer? = null
     private var asrStream: OnlineStream? = null
     private var vad: Vad? = null
+    private var speaker: SpeakerEmbeddingExtractor? = null
+    private var enrollmentSession = -1
+    private var enrollmentFrames = 0
+    private var cachedVoice: String? = null
+    private var bluetoothProfile = false
+    private var owner: SpeakerProfile? = null
+    private val speakerGate = SpeakerGate(::matchesOwner)
+
+    private fun matchesOwner(pcm: FloatArray): Boolean {
+        // Fail closed on missing models, invalidated keys and malformed profiles.
+        val sealed = (if (bluetoothProfile) Prefs.sealedBluetoothVoice else Prefs.sealedVoice) ?: return false
+        if (cachedVoice != sealed) {
+            owner = VoiceStore.read(sealed, bluetoothProfile)
+            cachedVoice = sealed
+        }
+        return owner?.matches(embedding(pcm)) == true
+    }
     private val ring = FloatArray((SAMPLE_RATE * 2.5f).toInt())
     private var ringPos = 0
     private var ringFilled = 0
@@ -128,24 +158,73 @@ class ListenEngine(context: Context, private val listener: Listener) {
 
     fun stop() {
         running = false
+        pause()
         thread?.join(2000)
         thread = null
     }
 
-    fun listenForWake() {
+    @Synchronized fun listenForWake() {
+        generation++
         resetKws = true
         phase = Phase.WAKE
     }
 
-    fun listenForCommand() {
+    @Synchronized fun listenForCommand(followUp: Boolean = false) {
+        answering = followUp
+        generation++
         pendingReplay = null
         commandFromWake = false
         newCommand = true
         phase = Phase.COMMAND
     }
 
-    fun pause() {
+    @Synchronized fun pause() {
+        generation++
         phase = Phase.PAUSED
+    }
+
+    @Synchronized internal fun enroll() {
+        generation++
+        pendingReplay = null
+        injected.clear()
+        phase = Phase.ENROLL
+    }
+
+    private fun embedding(pcm: FloatArray): FloatArray? {
+        val model = speaker ?: SpeakerEmbeddingExtractor(ctx.assets).also { speaker = it }
+        return model.embedding(pcm)
+    }
+
+    private fun captureSample(session: Int, pcm: FloatArray) {
+        val step = VoiceEnrollment.state.value
+        if (step == null || !step.recording) {
+            advance(session, Phase.PAUSED)
+            return
+        }
+        val detector = checkNotNull(vad)
+        if (enrollmentSession != session) {
+            detector.reset()
+            detector.clear()
+            enrollmentSession = session
+            enrollmentFrames = 0
+        }
+        enrollmentFrames += pcm.size
+        detector.acceptWaveform(pcm)
+        if (!detector.empty()) {
+            val clip = detector.front().samples
+            detector.pop()
+            try {
+                val vector = if (clip.size in 5_600..96_000) embedding(clip) else null
+                if (advance(session, Phase.PAUSED)) VoiceEnrollment.accept(step, vector)
+            } finally {
+                clip.fill(0f)
+                detector.reset()
+                detector.clear()
+            }
+        } else if (enrollmentFrames >= SAMPLE_RATE * 8 && advance(session, Phase.PAUSED)) {
+            detector.reset()
+            VoiceEnrollment.fail(step, "No clear phrase detected. Try again closer to the microphone.")
+        }
     }
 
     private fun buildKws() {
@@ -186,7 +265,8 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     joiner = "models/asr/joiner.onnx"
                 ),
                 tokens = "models/asr/tokens.txt",
-                numThreads = 2
+                numThreads = 2,
+                modelType = "zipformer2"
             ),
             enableEndpoint = false,
             decodingMethod = "greedy_search"
@@ -226,18 +306,30 @@ class ListenEngine(context: Context, private val listener: Listener) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun openRecord(): AudioRecord? {
+    private fun openRecord(bluetooth: Boolean): AudioRecord? {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return null
         val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
+        val preferred = if (bluetooth) ArmourAudio.input(ctx) else null
+        // Prefer the same capture processing used for the enrolled voice on the phone.
+        val sources = if (bluetooth) intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION, MediaRecorder.AudioSource.MIC)
+        else intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)
+        for (source in sources) {
+            var candidate: AudioRecord? = null
             try {
                 val r = AudioRecord(source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min * 4, 12800))
+                candidate = r
                 if (r.state == AudioRecord.STATE_INITIALIZED) {
+                    if (preferred != null) runCatching { r.setPreferredDevice(preferred) }
                     r.startRecording()
-                    if (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) return r
+                    if (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                        candidate = null
+                        return r
+                    }
                 }
-                r.release()
             } catch (_: Throwable) {
+            } finally {
+                runCatching { candidate?.release() }
             }
         }
         return null
@@ -245,50 +337,84 @@ class ListenEngine(context: Context, private val listener: Listener) {
 
     private val QUIET_RMS = 0.002
 
-    private val trailing = setOf(
-        "to", "that", "saying", "say", "says", "for", "about", "at", "in", "on", "with", "my", "the", "a", "an", "and", "or",
-        "but", "of", "by", "from", "is", "are", "note", "message", "text", "call", "open", "play", "search", "remind", "set",
-        "send", "tell", "whatsapp", "called", "named", "me", "into", "than", "then", "so", "like", "until", "till", "write", "add"
-    )
-
-    private fun unfinished(text: String): Boolean {
-        val t = text.trim()
-        if (t.isEmpty()) return false
-        if (t.endsWith(",") || t.endsWith("-")) return true
-        val last = t.lowercase().trimEnd('.', '?', '!', ',').split(Regex("\\s+")).lastOrNull() ?: return false
-        return last in trailing
-    }
 
     private var quietMs = 0L
     private var gated = false
     private val preRoll = ArrayDeque<FloatArray>()
 
     private fun loop() {
-        val t0 = System.currentTimeMillis()
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        // Independent native models. Join before handing either model to the audio loop.
+        val loadCommands = java.util.concurrent.FutureTask { buildAsr() }
         try {
-            buildKws()
-            buildVad()
-            buildAsr()
+            Thread(loadCommands, "skyla-load-asr").start()
+            try {
+                buildKws()
+                buildVad()
+            } finally {
+                loadCommands.get()
+            }
             ready = true
-            SkylaLog.add("ENGINE", "ears ready in ${System.currentTimeMillis() - t0} ms")
+            SkylaLog.add("ENGINE", "ears ready in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         } catch (t: Throwable) {
+            kwsStream?.release()
+            kws?.release()
+            vad?.release()
+            asr?.release()
             SkylaLog.error("ENGINE", t)
-            main.post { listener.onEngineError("Couldn't load my offline ears: ${t.message}") }
+            if (running) main.post { listener.onEngineError("Couldn't load my offline ears: ${t.message}") }
             running = false
             return
         }
         var rec: AudioRecord? = null
+        var recordBluetooth = false
         val buf = ShortArray(SAMPLE_RATE / 10)
         var vadBuf = FloatArray(0)
         var lastText = ""
+        var pause = 750L
         var failures = 0
         var cmdStart = 0L
         var lastSpeech = 0L
+        var speechEnded = false
+        var tailPadded = false
         var speechSeen = false
         var lastLevelPost = 0L
+        var captureGeneration = -1
+        var lastInput = -1
+        var verificationReported = false
+        var routeMisses = 0
+        var ownerOnly = false
         while (running) {
-            val ph = phase
-            if (ph == Phase.PAUSED || ph == Phase.IDLE) {
+            val session = generation
+            val ph = synchronized(this) { phase }
+            if (session != captureGeneration) {
+                lastInput = -1
+                verificationReported = false
+                routeMisses = 0
+                captureGeneration = session
+                ownerOnly = Prefs.ownerVoiceEnabled
+                val useBluetoothProfile = ph == Phase.COMMAND && ArmourAudio.output != null && Prefs.bluetoothVoiceEnabled
+                if (!ownerOnly || bluetoothProfile != useBluetoothProfile ||
+                    cachedVoice != (if (useBluetoothProfile) Prefs.sealedBluetoothVoice else Prefs.sealedVoice)) {
+                    owner = null
+                    cachedVoice = null
+                    if (!ownerOnly && ph != Phase.ENROLL) {
+                        speaker?.close()
+                        speaker = null
+                    }
+                }
+                bluetoothProfile = useBluetoothProfile
+                if (ownerOnly || ph == Phase.ENROLL) injected.clear()
+                speakerGate.reset()
+                preRoll.clear()
+                ringFilled = 0
+                ringPos = 0
+                quietMs = 0L
+                gated = false
+            }
+            val watchSetup = ph == Phase.ENROLL && VoiceEnrollment.bluetooth
+            val bluetooth = (ph == Phase.COMMAND && ArmourAudio.output != null) || watchSetup
+            if (ph == Phase.PAUSED || ph == Phase.IDLE || (rec != null && recordBluetooth != bluetooth)) {
                 if (rec != null) {
                     try {
                         rec.stop()
@@ -301,17 +427,18 @@ class ListenEngine(context: Context, private val listener: Listener) {
                 Thread.sleep(40)
                 continue
             }
-            val inj = injected.poll()
+            val inj = if (ph == Phase.ENROLL || ownerOnly) null else injected.poll()
             if (inj != null) {
                 Thread.sleep(100)
             }
             if (inj == null && rec == null) {
-                rec = openRecord()
+                recordBluetooth = bluetooth
+                rec = openRecord(bluetooth)
                 if (rec == null) {
                     failures++
                     if (failures == 10) {
                         SkylaLog.add("ENGINE", "microphone unavailable")
-                        main.post { listener.onEngineError("I can't reach the microphone right now.") }
+                        main.post { if (session == generation && running) listener.onEngineError("I can't reach the microphone right now.") }
                     }
                     Thread.sleep(500)
                     continue
@@ -330,7 +457,46 @@ class ListenEngine(context: Context, private val listener: Listener) {
                 Thread.sleep(20)
                 continue
             }
+            if (session != generation || !running) continue
+            if ((com.skyla.assistant.BuildConfig.DEBUG || bluetooth || bluetoothProfile) && inj == null && n > 0) {
+                val type = runCatching { rec?.routedDevice?.type }.getOrNull() ?: 0
+                if (com.skyla.assistant.BuildConfig.DEBUG && lastInput != type) {
+                    android.util.Log.i("SkylaArmour", "input_type=$type phase=$ph")
+                    lastInput = type
+                }
+                if (bluetooth || bluetoothProfile) {
+                    // Never train or check a Bluetooth identity against built-in mic frames.
+                    if (type != ArmourAudio.output?.type) {
+                        buf.fill(0)
+                        if (++routeMisses >= 6 && advance(session, Phase.PAUSED)) {
+                            if (watchSetup) VoiceEnrollment.state.value?.let {
+                                VoiceEnrollment.fail(it, "Bluetooth mic disconnected. Please try again.")
+                            } else main.post {
+                                if (session == generation && running) listener.onEngineError("Bluetooth mic disconnected.")
+                            }
+                        }
+                        continue
+                    }
+                    routeMisses = 0
+                    if (watchSetup) VoiceEnrollment.state.value?.let { VoiceEnrollment.markReady(it) }
+                }
+            }
             val samples = inj ?: FloatArray(n) { buf[it] / 32768f }
+            if (ph == Phase.ENROLL) {
+                try {
+                    captureSample(session, samples)
+                } catch (t: Throwable) {
+                    SkylaLog.error("ENROLL", t)
+                    if (advance(session, Phase.PAUSED)) VoiceEnrollment.state.value?.let {
+                        VoiceEnrollment.fail(it, "Voice setup failed. Check the microphone and try again.")
+                    }
+                } finally {
+                    samples.fill(0f)
+                    buf.fill(0)
+                }
+                continue
+            }
+            if (VoiceEnrollment.active || ownerOnly != Prefs.ownerVoiceEnabled) continue
             var acc = 0.0
             for (f in samples) acc += f * f
             try {
@@ -364,33 +530,46 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         val r = k.getResult(s)
                         if (r.keyword.isNotBlank()) {
                             k.reset(s)
-                            pendingReplay = snapshotRing()
+                            val history = snapshotRing()
+                            // Limit the identity decision and ASR replay to the recent keyword.
+                            val wake = if (ownerOnly) history.copyOfRange(
+                                (history.size - 19_200).coerceAtLeast(0), history.size
+                            ) else history
+                            if (ownerOnly && !matchesOwner(wake)) {
+                                resetKws = true
+                                ringFilled = 0
+                                break
+                            }
+                            if (session != generation || VoiceEnrollment.active) break
+                            pendingReplay = wake
                             commandFromWake = true
+                            answering = false
                             lastLoud = System.currentTimeMillis()
                             newCommand = true
-                            phase = Phase.COMMAND
+                            if (!advance(session, Phase.COMMAND)) break
                             val kw = r.keyword
-                            main.post { listener.onWake(kw) }
+                            main.post { if (session == generation && running) listener.onWake(kw) }
                             break
                         }
                     }
                 } else if (ph == Phase.COMMAND) {
                     val crms = sqrt(acc / samples.size.coerceAtLeast(1))
-                    if (crms > maxOf(0.006, noiseFloor * 4.0)) {
-                        lastLoud = System.currentTimeMillis()
-                        lastVoice = lastLoud
-                    }
                     val a = asr ?: continue
                     val v = vad ?: continue
-                    val now = System.currentTimeMillis()
+                    val now = android.os.SystemClock.elapsedRealtime()
                     if (newCommand || asrStream == null) {
                         newCommand = false
                         asrStream?.release()
                         asrStream = a.createStream()
                         v.reset()
+                        v.clear()
+                        speakerGate.reset()
                         vadBuf = FloatArray(0)
                         lastText = ""
+                        pause = Prefs.endPauseMs.toLong()
                         speechSeen = false
+                        speechEnded = false
+                        tailPadded = false
                         cmdHeard = false
                         cmdStart = now
                         lastSpeech = now
@@ -404,55 +583,118 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         SkylaState.level((sqrt(acc / n).toFloat() * 6f).coerceIn(0f, 1f))
                         lastLevelPost = now
                     }
+                    val merged = vadBuf + samples
+                    var off = 0
+                    var speaking = false
+                    while (merged.size - off >= 512) {
+                        v.acceptWaveform(merged.copyOfRange(off, off + 512))
+                        if (v.isSpeechDetected()) speaking = true
+                        off += 512
+                    }
+                    vadBuf = merged.copyOfRange(off, merged.size)
+                    val ended = !v.empty()
+                    while (!v.empty()) v.pop()
+
+                    var acceptedSpeech = !ownerOnly && (speaking || ended)
+                    val input = if (!ownerOnly) samples else {
+                        when (val result = speakerGate.offer(samples, speaking, ended)) {
+                            SpeakerGate.Result.Quiet -> FloatArray(n)
+                            SpeakerGate.Result.Pending -> {
+                                if (now - cmdStart < 20_000L) continue
+                                // Never execute an incomplete prefix on the hard limit.
+                                if (advance(session, Phase.PAUSED)) main.post {
+                                    if (session == generation && running) listener.onFinal("", false)
+                                }
+                                continue
+                            }
+                            SpeakerGate.Result.Rejected -> {
+                                if (com.skyla.assistant.BuildConfig.DEBUG && !verificationReported) {
+                                    android.util.Log.i("SkylaArmour", "owner_check_unmatched")
+                                    verificationReported = true
+                                }
+                                // An interruption cannot cancel, replace or approve this turn.
+                                if (now - cmdStart < 20_000L) {
+                                    lastSpeech = now
+                                    lastVoice = now
+                                    continue
+                                }
+                                FloatArray(n)
+                            }
+                            is SpeakerGate.Result.Accepted -> {
+                                if (com.skyla.assistant.BuildConfig.DEBUG && !speechSeen) {
+                                    android.util.Log.i("SkylaArmour", "owner_check_passed")
+                                }
+                                acceptedSpeech = true
+                                result.samples
+                            }
+                        }
+                    }
+                    if (session != generation || VoiceEnrollment.active) continue
+                    if (acceptedSpeech || (!ownerOnly && crms > maxOf(0.006, noiseFloor * 4.0))) {
+                        lastLoud = System.currentTimeMillis()
+                        lastVoice = now
+                    }
+                    if (acceptedSpeech) {
+                        speechSeen = true
+                        cmdHeard = true
+                        lastSpeech = now
+                        speechEnded = ended
+                        tailPadded = false
+                    }
                     val s = asrStream!!
-                    s.acceptWaveform(samples, SAMPLE_RATE)
+                    s.acceptWaveform(input, SAMPLE_RATE)
+                    // The bundled streaming encoder consumes 128 frames per step. After
+                    // confirmed silence, expose its pending words without waiting to
+                    // record a whole chunk of quiet. Real silence still controls dispatch.
+                    if (speechEnded && !tailPadded && !answering && now - lastVoice >= 150L) {
+                        s.acceptWaveform(decoderTail, SAMPLE_RATE)
+                        tailPadded = true
+                    }
                     while (a.isReady(s)) a.decode(s)
                     val raw = a.getResult(s).text.trim()
                     val shown = if (commandFromWake) CommandParser.stripWake(raw) else raw
                     if (raw != lastText) {
-                        if (shown.isNotBlank() && raw.length > lastText.length) lastSpeech = now
+                        // Decoder chunks can finish long after the last syllable.
+                        if (!speechSeen && shown.isNotBlank()) lastSpeech = now
                         lastText = raw
-                        main.post { listener.onPartial(shown) }
+                        pause = CommandEndpoint.pauseMs(shown, Prefs.endPauseMs, answering)
+                        main.post { if (session == generation && running) listener.onPartial(shown) }
                     }
-                    val merged = FloatArray(vadBuf.size + samples.size)
-                    System.arraycopy(vadBuf, 0, merged, 0, vadBuf.size)
-                    System.arraycopy(samples, 0, merged, vadBuf.size, samples.size)
-                    var off = 0
-                    while (merged.size - off >= 512) {
-                        v.acceptWaveform(merged.copyOfRange(off, off + 512))
-                        if (v.isSpeechDetected()) {
-                            speechSeen = true
-                            cmdHeard = true
-                            lastSpeech = now
-                            lastVoice = now
-                        }
-                        off += 512
+                    if (shown.isNotBlank()) {
+                        speechSeen = true
+                        cmdHeard = true
                     }
-                    vadBuf = merged.copyOfRange(off, merged.size)
-                    while (!v.empty()) v.pop()
-                    if (shown.isNotBlank()) cmdHeard = true
-                    if (!speechSeen && shown.isNotBlank()) speechSeen = true
                     val elapsed = now - cmdStart
-                    val pause = if (unfinished(shown)) maxOf(Prefs.endPauseMs.toLong() * 2, 1600L) else Prefs.endPauseMs.toLong()
                     val wait = Prefs.listenWaitSec * 1000L
-                    val wakeOnly = commandFromWake && elapsed >= 1400 && now - lastVoice >= 1100 && shown.isBlank()
-                    val done = wakeOnly || (speechSeen && now - lastSpeech >= pause) || (!speechSeen && elapsed >= wait) || elapsed >= 20_000
+                    val wakeOnly = commandFromWake && !speechSeen && elapsed >= 1200 && now - lastVoice >= 950 && shown.isBlank()
+                    val settled = speechSeen && CommandEndpoint.settled(
+                        pause, now - lastSpeech, now - lastVoice, speechEnded, answering
+                    )
+                    val done = wakeOnly || settled || (!speechSeen && now - lastVoice >= wait) || elapsed >= 20_000
                     if (done) {
-                        phase = Phase.PAUSED
-                        s.acceptWaveform(FloatArray((SAMPLE_RATE * 1.6f).toInt()), SAMPLE_RATE)
+                        if (!advance(session, Phase.PAUSED)) continue
+                        if (!tailPadded) s.acceptWaveform(FloatArray(SAMPLE_RATE / 2), SAMPLE_RATE)
+                        s.inputFinished()
                         while (a.isReady(s)) a.decode(s)
-                        val fin = a.getResult(s).text.trim()
+                        val fin = if (elapsed >= 20_000 && !settled) "" else a.getResult(s).text.trim()
                         val fromWake = commandFromWake
-                        SkylaLog.add("HEARD", "\"$fin\" (${elapsed} ms, ${if (speechSeen) "speech" else "no speech"})")
+                        SkylaLog.add("HEARD", "${elapsed} ms, ${if (speechSeen) "speech" else "no speech"}")
                         asrStream?.release()
                         asrStream = null
-                        main.post { listener.onFinal(fin, fromWake) }
+                        main.post { if (session == generation && running) listener.onFinal(fin, fromWake) }
                     }
                 }
             } catch (t: Throwable) {
                 SkylaLog.error("ENGINE", t)
                 resetKws = true
                 newCommand = true
+                if (ownerOnly && advance(session, Phase.PAUSED)) {
+                    main.post {
+                        if (session == generation && running) {
+                            listener.onEngineError("Voice verification unavailable. Check Owner Voice in Settings.")
+                        }
+                    }
+                }
             }
         }
         try {
@@ -465,6 +707,11 @@ class ListenEngine(context: Context, private val listener: Listener) {
         kws?.release()
         asr?.release()
         vad?.release()
+        speakerGate.reset()
+        owner = null
+        cachedVoice = null
+        speaker?.close()
+        speaker = null
         kwsStream = null
         asrStream = null
         kws = null
@@ -475,5 +722,6 @@ class ListenEngine(context: Context, private val listener: Listener) {
 
     companion object {
         const val SAMPLE_RATE = 16000
+        private val decoderTail = FloatArray(128 * SAMPLE_RATE / 100)
     }
 }

@@ -98,6 +98,18 @@ object CommandParser {
         if (t.isEmpty()) return null
 
         if (has(t, "^(cancel|never ?mind|forget it|forget that|stop that|no never ?mind|nothing|cancel that|no thanks)$")) return Cmd.Cancel
+        // Reject negated instructions before any local match or cloud fallback.
+        if (has(t, "^(don't|dont|do not|never|no|please don't|please do not)\\b") &&
+            !has(t, "^(do not disturb|don't disturb|don't listen|do not listen)\\b")) return Cmd.Cancel
+        // Treat the body as dictation even when it contains a command.
+        notes(t)?.let { return it }
+        if (has(t, "^(cancel|delete|clear|remove|erase|dismiss)\\b")) {
+            if (t.matches(Regex("(clear|dismiss|remove|delete) (all )?(my |the )?notifications"))) return Cmd.ClearNotifications
+            if (t.matches(Regex("(cancel|delete|clear|remove) (all )?(my |the )?reminders"))) return Cmd.CancelReminders
+            find(t, "^(?:cancel|delete|clear|remove) (?:my |the |a )?reminder(?: (?:to |for )?(.+))?$")?.let {
+                return Cmd.CancelReminder(it.groupValues[1].trim())
+            }
+        }
 
         find(t, "^(?:open|launch|go to) (.+?)(?:,| and then| and| then) (.{4,})$")?.let {
             val app = it.groupValues[1].trim().removePrefix("the ").removePrefix("my ")
@@ -108,7 +120,6 @@ object CommandParser {
         control(t)?.let { return it }
         routine(t)?.let { return it }
         notificationsAndGlobal(t)?.let { return it }
-        notes(t)?.let { return it }
         screen(t)?.let { return it }
         reminders(t)?.let { return it }
         alarmsTimers(t)?.let { return it }
@@ -162,7 +173,6 @@ object CommandParser {
     }
 
     private fun notificationsAndGlobal(t: String): Cmd? {
-        if (has(t, "(clear|dismiss|remove|delete) (all )?(my |the )?notifications")) return Cmd.ClearNotifications
         if (has(t, "((read|what are|check|show me|tell me|any)( me)?( my| the)?( new)? notifications|what did i miss|anything new)")) return Cmd.ReadNotifications
         if (has(t, "^(go )?(to )?(the )?home( screen)?$|^go home$")) return Cmd.Global("home")
         if (has(t, "^(go )?back$|^go back$|^back$")) return Cmd.Global("back")
@@ -178,7 +188,7 @@ object CommandParser {
 
     private fun notes(t: String): Cmd? {
         if (has(t, "^(read|what are|show|list|tell me)( me)? (all )?(my |the )?notes$")) return Cmd.ReadNotes
-        if (has(t, "(delete|clear|erase|remove) (all )?(my |the )?notes")) return Cmd.ClearNotes
+        if (t.matches(Regex("(delete|clear|erase|remove) (all )?(my |the )?notes"))) return Cmd.ClearNotes
         find(t, "^(take|make|write|jot|add)( down)? (a )?note( that| saying| to| of)?\\s*(.*)$")?.let {
             return Cmd.Note(it.groupValues[5].ifBlank { null })
         }
@@ -227,8 +237,7 @@ object CommandParser {
 
     private fun reminders(t: String): Cmd? {
         if (has(t, "((what are|list|show|read|tell me)( me)? (all )?(my )?reminders|any reminders|do i have (any )?reminders)")) return Cmd.ListReminders
-        if (has(t, "(cancel|delete|clear|remove) (all )?(my |the )?reminders?")) return Cmd.CancelReminders
-        if (!has(t, "(remind me|reminder|remind)")) return null
+        if (!has(t, "^(?:(?:set|create|add|make) (?:a |an )?)?(?:remind|reminder)\\b")) return null
         val n = Words.normalizeNumbers(t)
         val inSec = if (has(n, "\\bin \\d")) Words.parseDurationSeconds(n) else null
         val clock = if (inSec == null) Words.parseClock(n) else null

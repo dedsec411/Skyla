@@ -64,7 +64,9 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.runtime.collectAsState
 import com.skyla.assistant.assist.SkylaVoiceService
+import com.skyla.assistant.actions.AppAgent
 import com.skyla.assistant.brain.OnlineBrain
+import com.skyla.assistant.core.ProviderEndpoint
 import com.skyla.assistant.core.SkylaLog
 import kotlin.math.roundToInt
 import com.skyla.assistant.core.Net
@@ -184,18 +186,44 @@ fun SettingsScreen(onBack: () -> Unit) {
     var speed by remember { mutableFloatStateOf(Prefs.voiceSpeed) }
     var pitch by remember { mutableFloatStateOf(Prefs.voicePitch) }
     var speech by remember { mutableStateOf(Prefs.speechMode) }
+    var ownerVoice by remember { mutableStateOf(Prefs.ownerVoiceEnabled) }
     var aiOn by remember { mutableStateOf(Prefs.aiEnabled) }
     var provider by remember { mutableStateOf(Prefs.aiProvider) }
     var baseUrl by remember { mutableStateOf(Prefs.aiBaseUrl) }
     var model by remember { mutableStateOf(Prefs.aiModel) }
-    var key by remember { mutableStateOf(Prefs.aiKey) }
-    var testResult by remember { mutableStateOf("") }
+    var key by remember(baseUrl) { mutableStateOf("") }
+    var keySaved by remember(baseUrl) { mutableStateOf(Prefs.hasKey(baseUrl.trimEnd('/'))) }
+    var shareScreen by remember(baseUrl) { mutableStateOf(Prefs.shareScreen) }
+    var savingKey by remember { mutableStateOf(false) }
+    var testResult by remember(baseUrl) { mutableStateOf("") }
+
+    fun saveKey(value: String) {
+        if (savingKey) return
+        val endpoint = baseUrl.trimEnd('/')
+        if (value.isNotBlank() && !ProviderEndpoint.valid(endpoint)) {
+            testResult = "Use an HTTPS base URL without credentials, query or fragment."
+            return
+        }
+        savingKey = true
+        AppAgent.stop()
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { Prefs.saveKey(endpoint, value) }
+            savingKey = false
+            if (endpoint != Prefs.aiBaseUrl) return@launch
+            keySaved = Prefs.hasKey(endpoint)
+            if (saved) key = ""
+            testResult = when {
+                !saved -> "Key storage failed. Check your device and try again."
+                value.isBlank() -> "Key removed."
+                else -> "Key saved on this device."
+            }
+        }
+    }
     var name by remember { mutableStateOf(Prefs.userName) }
     var city by remember { mutableStateOf(Prefs.homeCity) }
     var hud by remember { mutableStateOf(Prefs.hudIcons) }
     var overlay by remember { mutableStateOf(Prefs.overlayEnabled) }
     var haptics by remember { mutableStateOf(Prefs.haptics) }
-    var confirm by remember { mutableStateOf(Prefs.confirmMessages) }
     var wallMsg by remember { mutableStateOf("") }
     val progress = remember { mutableStateMapOf<String, Float>() }
     var refresh by remember { mutableStateOf(0) }
@@ -223,6 +251,24 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            Section("ZERO ARMOUR") {
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    var useBluetooth by remember { mutableStateOf(com.skyla.assistant.core.ArmourAudio.enabled(ctx)) }
+                    ToggleRow("Bluetooth mic and speaker", "Use the only connected call headset for Android assistant requests, including phone gestures. For voice matching, see Bluetooth voice under Admin.", useBluetooth) {
+                        useBluetooth = it
+                        com.skyla.assistant.core.ArmourAudio.enable(ctx, it)
+                    }
+                }
+                var shareStatus by remember { mutableStateOf(com.skyla.assistant.core.Armour.enabled(ctx)) }
+                ToggleRow("Share status replies", "Post time, date and phone battery replies as notifications for Da Fit. Applies to all command sources. Enable Skyla in Da Fit to forward them.", shareStatus) {
+                    shareStatus = it
+                    com.skyla.assistant.core.Armour.enable(ctx, it)
+                }
+                SkyButton("Send test notification") {
+                    android.widget.Toast.makeText(ctx, com.skyla.assistant.core.Armour.test(ctx), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+
             Section("LOCK SCREEN") {
                 ToggleRow("Skyla lock screen", "Her reactor screen covers your lock screen. Swipe up or tap UNLOCK, then your fingerprint, face or PIN opens the phone as usual.", skylaLock) {
                     skylaLock = it
@@ -230,6 +276,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     if (!it) com.skyla.assistant.ui.LockHud.closeAll()
                 }
             }
+
+            VoiceAdmin(ownerVoice) { ownerVoice = it }
 
             Section("WAKE WORD") {
                 ToggleRow("Listen for \"Skyla\"", "Just say her name. \"Skyla\" works too.", wake) {
@@ -260,7 +308,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     pauseMs, { pauseMs = it }, valueRange = 400f..2500f, onValueChangeFinished = { Prefs.endPauseMs = pauseMs.roundToInt() },
                     colors = SliderDefaults.colors(thumbColor = Sky.Cyan, activeTrackColor = Sky.Violet, inactiveTrackColor = Sky.PanelHi)
                 )
-                Text("Raise the pause if I cut you off mid-sentence. Lower it for snappier replies.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
+                Text("Complete commands finish faster. This pause gives you time for dictation and follow-up answers.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
                 Spacer(Modifier.height(6.dp))
                 ToggleRow("Listen with the screen off", "Keeps my ears awake when the phone is locked or the screen is off. Uses a little more battery.", screenOff) {
                     screenOff = it
@@ -346,7 +394,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 SkyButton("Test voice") { SkylaVoice.speak(ctx, "Hey${if (Prefs.userName.isNotBlank()) " " + Prefs.userName else ""}! I'm Skyla, and I'm so ready to run this phone!") }
             }
 
-            Section("SPEECH RECOGNITION") {
+            if (!ownerVoice) Section("SPEECH RECOGNITION") {
                 Text("How I understand you", fontFamily = Sky.Rajdhani, fontSize = 15.sp, color = Sky.TextDim)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -356,53 +404,88 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Skyla engine is instant, private and works offline, and it catches commands you say right after \"Skyla\". Google can be better with unusual names, but it's slower and needs internet.",
+                    "Skyla engine recognizes speech on this phone. Google recognition may send audio off device. Online answers and web searches can send your request separately.",
                     fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim
                 )
             }
 
             Section("ONLINE BRAIN (AI)") {
-                ToggleRow("Smart answers when online", "Lets me chat, answer anything and chain multiple actions.", aiOn) {
+                ToggleRow("Smart answers when online", "Sends requests, recent AI conversation, time and battery level to the selected provider.", aiOn) {
                     aiOn = it
                     Prefs.aiEnabled = it
+                    if (!it) AppAgent.stop()
                 }
                 Spacer(Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("Gemini (free)", provider == "gemini") {
                         provider = "gemini"; Prefs.aiProvider = provider
+                        AppAgent.stop()
                         baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai"; Prefs.aiBaseUrl = baseUrl
+                        testResult = ""
                         model = "gemini-flash-latest"; Prefs.aiModel = model
                     }
                     Chip("Groq (free)", provider == "groq") {
                         provider = "groq"; Prefs.aiProvider = provider
+                        AppAgent.stop()
                         baseUrl = "https://api.groq.com/openai/v1"; Prefs.aiBaseUrl = baseUrl
+                        testResult = ""
                         model = "llama-3.3-70b-versatile"; Prefs.aiModel = model
                     }
                     Chip("OpenRouter", provider == "openrouter") {
                         provider = "openrouter"; Prefs.aiProvider = provider
+                        AppAgent.stop()
                         baseUrl = "https://openrouter.ai/api/v1"; Prefs.aiBaseUrl = baseUrl
+                        testResult = ""
                         model = "openrouter/auto"; Prefs.aiModel = model
                     }
                     Chip("Custom", provider == "custom") { provider = "custom"; Prefs.aiProvider = provider }
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(key, { key = it; Prefs.aiKey = it }, label = { Text("API key") }, singleLine = true,
+                OutlinedTextField(key, { key = it }, enabled = !savingKey,
+                    label = { Text(if (keySaved) "Key saved · enter replacement" else "API key") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(), colors = skyFieldColors())
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkyButton(if (savingKey) "Saving…" else "Save key") {
+                        if (key.isNotBlank()) saveKey(key.trim()) else testResult = "Enter a key first."
+                    }
+                    if (keySaved) SkyButton("Remove key") { saveKey("") }
+                }
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(model, { model = it; Prefs.aiModel = it }, label = { Text("Model") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), colors = skyFieldColors())
                 if (provider == "custom") {
                     Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(baseUrl, { baseUrl = it; Prefs.aiBaseUrl = it }, label = { Text("Base URL (OpenAI-compatible)") }, singleLine = true,
+                    OutlinedTextField(baseUrl, {
+                        AppAgent.stop()
+                        baseUrl = it.trim()
+                        Prefs.aiBaseUrl = baseUrl
+                    }, label = { Text("HTTPS base URL (OpenAI-compatible)") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(), colors = skyFieldColors())
+                }
+                Spacer(Modifier.height(8.dp))
+                ToggleRow("Share screen text for in-app tasks",
+                    "During tasks you request, send visible text (including private messages), app identity, goal and steps to ${baseUrl.trimEnd('/')}. Off by default for each provider.",
+                    shareScreen) {
+                    if (!it || ProviderEndpoint.valid(Prefs.aiBaseUrl)) {
+                        shareScreen = it
+                        Prefs.shareScreen = it
+                        if (!it) AppAgent.stop()
+                    } else testResult = "Enter a valid HTTPS provider URL first."
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SkyButton("Test brain") {
-                        testResult = "Testing..."
-                        scope.launch {
-                            testResult = withContext(Dispatchers.IO) { OnlineBrain.test(ctx) }
+                        when {
+                            !aiOn -> testResult = "Enable smart answers first."
+                            savingKey || key.isNotBlank() -> testResult = "Save the key first."
+                            else -> {
+                                testResult = "Testing..."
+                                scope.launch {
+                                    testResult = withContext(Dispatchers.IO) { OnlineBrain.test(ctx) }
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -433,7 +516,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ToggleRow("HUD icons", "Tint every app icon in my colors. Off shows original icons.", hud) { hud = it; Prefs.hudIcons = it }
                 ToggleRow("Floating HUD over apps", "Shows me at the top of the screen when you call me inside apps.", overlay) { overlay = it; Prefs.overlayEnabled = it }
                 ToggleRow("Haptic pulse on wake", "", haptics) { haptics = it; Prefs.haptics = it }
-                ToggleRow("Confirm before sending", "I read texts back before sending them offline.", confirm) { confirm = it; Prefs.confirmMessages = it }
+                Text("Skyla asks before sending a message or placing a call. Say yes to confirm.",
+                    fontFamily = Sky.Rajdhani, fontSize = 15.sp, color = Sky.Ice)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SkyButton("Apply Skyla wallpaper") {
@@ -455,7 +539,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             Section("ACTIVITY LOG") {
-                Text("What I heard, understood and did. If something doesn't work, copy this and send it to whoever is fixing me.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
+                Text("Command types, timings and errors. Review the log before sharing it.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
                 Spacer(Modifier.height(8.dp))
                 Row {
                     SkyButton("Copy log") {

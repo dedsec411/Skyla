@@ -14,8 +14,8 @@ android {
         applicationId = "com.skyla.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.3.1"
+        versionCode = 12
+        versionName = "1.4.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -23,11 +23,14 @@ android {
 
     signingConfigs {
         val ks = Properties()
-        val ksFile = rootProject.file("keystore.properties")
-        if (ksFile.exists()) ksFile.inputStream().use { ks.load(it) }
+        val configuredPath = providers.gradleProperty("skylaSigningProperties").orNull
+        val ksFile = rootProject.file(configuredPath ?: "keystore.properties")
+        if (configuredPath != null || ksFile.exists()) ksFile.inputStream().use { ks.load(it) }
         if (ks.getProperty("storeFile") != null) {
             create("skyla") {
-                storeFile = file(ks.getProperty("storeFile"))
+                val path = ks.getProperty("storeFile")
+                // Existing projects use paths relative to :app. External files can be self-contained.
+                storeFile = if (configuredPath == null) file(path) else ksFile.parentFile.resolve(path)
                 storePassword = ks.getProperty("storePassword")
                 keyAlias = ks.getProperty("keyAlias")
                 keyPassword = ks.getProperty("keyPassword")
@@ -38,10 +41,14 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("skyla") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("skyla")
         }
         debug {
-            signingConfigs.findByName("skyla")?.let { signingConfig = it }
+            if (providers.gradleProperty("skylaSeparateTest").orNull == "true") {
+                applicationIdSuffix = ".testlab"
+            } else {
+                signingConfigs.findByName("skyla")?.let { signingConfig = it }
+            }
         }
     }
 
@@ -51,6 +58,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

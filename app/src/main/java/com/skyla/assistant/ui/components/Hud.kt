@@ -104,12 +104,12 @@ fun HudBackground(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun CoreOrb(mode: Mode, level: Float, modifier: Modifier = Modifier, size: Dp = 240.dp) {
+fun CoreOrb(mode: Mode, level: Float, modifier: Modifier = Modifier, size: Dp = 240.dp, launcher: Boolean = false) {
     val clock = hudClock()
     val lvl by animateFloatAsState(level, tween(90), label = "lvl")
     val reactor = ImageBitmap.imageResource(com.skyla.assistant.R.drawable.reactor)
     val active = mode == Mode.LISTENING || mode == Mode.THINKING || mode == Mode.SPEAKING
-    val sleeping = mode == Mode.SLEEPING || mode == Mode.OFF
+    val sleeping = !launcher && (mode == Mode.SLEEPING || mode == Mode.OFF)
     val glowColor = when (mode) {
         Mode.THINKING -> Sky.CopperHi
         Mode.LISTENING -> Sky.Ice
@@ -125,6 +125,7 @@ fun CoreOrb(mode: Mode, level: Float, modifier: Modifier = Modifier, size: Dp = 
             mode == Mode.LISTENING -> 0.75f + lvl * 0.6f
             mode == Mode.SPEAKING -> 0.7f + lvl * 0.5f
             mode == Mode.THINKING -> 0.65f + 0.25f * breathe
+            launcher -> 0.78f + 0.14f * breathe
             else -> 0.45f + 0.2f * breathe
         }.coerceIn(0f, 1.3f)
         drawCircle(

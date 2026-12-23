@@ -2,7 +2,7 @@ package com.skyla.assistant.brain
 
 import android.content.Context
 import android.os.BatteryManager
-import com.skyla.assistant.actions.AppIndex
+import com.skyla.assistant.ui.UnlockGate
 import com.skyla.assistant.core.Net
 import com.skyla.assistant.core.Prefs
 import org.json.JSONArray
@@ -16,23 +16,33 @@ data class AiResult(val say: String, val actions: List<Cmd>)
 object OnlineBrain {
     private val history = ArrayDeque<Pair<String, String>>()
 
-    @Volatile private var coolUntil = 0L
+    private val cooldowns = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private var historyEndpoint = ""
 
-    fun ready(context: Context) = Prefs.aiEnabled && Prefs.aiKey.isNotBlank() && System.currentTimeMillis() >= coolUntil && Net.isOnline(context)
+    fun coolingDown(endpoint: String = Prefs.aiBaseUrl) =
+        System.currentTimeMillis() < (cooldowns[endpoint] ?: 0L)
 
-    private fun coolDown(ms: Long, why: String) {
-        coolUntil = System.currentTimeMillis() + ms
+    fun ready(context: Context) = Prefs.aiEnabled && Prefs.aiKey.isNotBlank() && !coolingDown() && Net.isOnline(context)
+
+    private fun coolDown(endpoint: String, ms: Long, why: String) {
+        cooldowns[endpoint] = System.currentTimeMillis() + ms
         com.skyla.assistant.core.SkylaLog.add("AI", "$why, answering offline for ${ms / 1000} s")
     }
 
-    fun clearHistory() = history.clear()
+    private fun recordError(endpoint: String, code: Int) {
+        when (code) {
+            429 -> coolDown(endpoint, 90_000, "rate limited")
+            401, 403 -> coolDown(endpoint, 10 * 60_000L, "key rejected")
+            in 500..599 -> coolDown(endpoint, 45_000, "server busy")
+        }
+    }
+
+    @Synchronized fun clearHistory() = history.clear()
 
     private fun systemPrompt(context: Context): String {
         val now = SimpleDateFormat("EEEE d MMMM yyyy, h:mm a", Locale.US).format(Date())
         val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-        val apps = AppIndex.all(context).take(120).joinToString(", ") { it.label }
-        val name = Prefs.userName.ifBlank { "unknown (you can ask)" }
-        val city = Prefs.homeCity.ifBlank { "unknown" }
+
         return """
 You are Skyla, a 21-year-old, upbeat, warm and witty girl who lives inside the user's Samsung Android phone as their personal assistant. You talk like an enthusiastic friend: casual, positive, a little playful, never robotic. Your replies are spoken aloud, so keep "say" short (one to three sentences), with no emojis, markdown, lists or URLs. If the user writes in Roman Urdu, you may answer in simple Roman Urdu.
 
@@ -78,12 +88,19 @@ For weather, status, read_* actions the phone will speak the result itself, so y
 For sms and whatsapp, say who it's going to and what it says.
 For general questions, chat, advice, homework help or facts, just answer in "say" with no actions.
 
-Context: now is $now. Battery $battery%. User's name: $name. Home city: $city.
-Installed apps: $apps
+Context: now is $now. Battery $battery%.
 """.trim()
     }
 
-    fun ask(context: Context, text: String): AiResult? {
+    @Synchronized
+    fun ask(context: Context, text: String, active: () -> Boolean = { true }): AiResult? {
+        val endpoint = Prefs.aiBaseUrl
+        if (!active() || !Prefs.aiEnabled || UnlockGate.needsUnlock(context)) return null
+        val key = Prefs.keyFor(endpoint).ifBlank { return null }
+        if (historyEndpoint != endpoint) {
+            clearHistory()
+            historyEndpoint = endpoint
+        }
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system").put("content", systemPrompt(context)))
         for ((role, content) in history) messages.put(JSONObject().put("role", role).put("content", content))
@@ -93,26 +110,27 @@ Installed apps: $apps
             .put("messages", messages)
             .put("temperature", 0.8)
             .put("max_tokens", 500)
-        val url = Prefs.aiBaseUrl.trimEnd('/') + "/chat/completions"
-        val headers = mapOf("Authorization" to "Bearer ${Prefs.aiKey}")
+        val url = endpoint.trimEnd('/') + "/chat/completions"
+        val headers = mapOf("Authorization" to "Bearer $key")
+        fun canSend() = active() && Prefs.aiEnabled && endpoint == Prefs.aiBaseUrl && !UnlockGate.needsUnlock(context)
+        if (!canSend()) return null
         val raw = try {
             try {
                 Net.postJson(url, JSONObject(body.toString()).put("response_format", JSONObject().put("type", "json_object")).toString(), headers, 7000)
             } catch (e: Net.HttpError) {
-                if (e.code == 400 || e.code == 422) Net.postJson(url, body.toString(), headers, 7000) else throw e
+                if (e.code != 400 && e.code != 422) throw e
+                if (!canSend()) return null
+                Net.postJson(url, body.toString(), headers, 7000)
             }
         } catch (e: Net.HttpError) {
-            when (e.code) {
-                429 -> coolDown(90_000, "rate limited")
-                401, 403 -> coolDown(10 * 60_000L, "key rejected")
-                in 500..599 -> coolDown(45_000, "server busy")
-            }
+            recordError(endpoint, e.code)
             throw e
         } catch (e: java.io.IOException) {
-            coolDown(30_000, "too slow")
+            coolDown(endpoint, 30_000, "too slow")
             throw e
         }
         val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "")
+        if (!canSend()) return null
         val result = parse(content)
         history.addLast("user" to text)
         history.addLast("assistant" to result.say.ifBlank { "Done." })
@@ -120,35 +138,44 @@ Installed apps: $apps
         return result
     }
 
-    fun rawJson(system: String, user: String, timeoutMs: Int = 12000): JSONObject? {
-        if (!Prefs.aiEnabled || Prefs.aiKey.isBlank()) return null
+    /** Screen data has stricter consent requirements than ordinary chat, including on retries. */
+    internal fun requestScreenStep(
+        context: Context, endpoint: String, system: String, user: String,
+        stillCurrent: () -> Boolean
+    ): JSONObject? {
+        fun permitted() = !UnlockGate.needsUnlock(context) &&
+            Prefs.canShareScreen(endpoint) && stillCurrent()
+        if (!permitted() || coolingDown(endpoint)) return null
+        val key = Prefs.keyFor(endpoint).ifBlank { return null }
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", system))
             .put(JSONObject().put("role", "user").put("content", user))
         val body = JSONObject().put("model", Prefs.aiModel).put("messages", messages).put("temperature", 0.2).put("max_tokens", 300)
-        val url = Prefs.aiBaseUrl.trimEnd('/') + "/chat/completions"
-        val headers = mapOf("Authorization" to "Bearer ${Prefs.aiKey}")
-        var attempt = 0
-        while (true) {
-            try {
-                val raw = try {
-                    Net.postJson(url, JSONObject(body.toString()).put("response_format", JSONObject().put("type", "json_object")).toString(), headers, timeoutMs)
-                } catch (e: Net.HttpError) {
-                    if (e.code == 400 || e.code == 422) Net.postJson(url, body.toString(), headers, timeoutMs) else throw e
-                }
-                val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "")
-                val a = content.indexOf('{')
-                val b = content.lastIndexOf('}')
-                if (a < 0 || b <= a) return null
-                return JSONObject(content.substring(a, b + 1))
-            } catch (e: Net.HttpError) {
-                if ((e.code == 429 || e.code >= 500) && attempt < 2) {
-                    attempt++
-                    Thread.sleep(if (e.code == 429) 6000L else 2500L)
-                    continue
-                }
-                throw e
+        val url = endpoint.trimEnd('/') + "/chat/completions"
+        val headers = mapOf("Authorization" to "Bearer $key")
+        try {
+            fun send(payload: JSONObject): String? {
+                if (!permitted()) return null
+                return Net.postJson(url, payload.toString(), headers, 12000)
             }
+            val raw = try {
+                send(JSONObject(body.toString()).put("response_format", JSONObject().put("type", "json_object")))
+            } catch (e: Net.HttpError) {
+                if (e.code != 400 && e.code != 422) throw e
+                send(body)
+            } ?: return null
+            if (!permitted()) return null
+            val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "")
+            val a = content.indexOf('{')
+            val b = content.lastIndexOf('}')
+            if (a < 0 || b <= a) return null
+            return JSONObject(content.substring(a, b + 1))
+        } catch (e: Net.HttpError) {
+            recordError(endpoint, e.code)
+            throw e
+        } catch (e: java.io.IOException) {
+            coolDown(endpoint, 30_000, "too slow")
+            throw e
         }
     }
 
@@ -236,13 +263,16 @@ Installed apps: $apps
 
     fun test(context: Context): String {
         return try {
+            val endpoint = Prefs.aiBaseUrl
+            if (Prefs.keyFor(endpoint).isBlank()) return "Add an API key for this provider first."
             val r = ask(context, "Say hi to me in one short excited sentence.")
+            if (r != null) cooldowns.remove(endpoint)
             clearHistory()
             r?.say?.ifBlank { "Connected!" } ?: "No answer"
         } catch (e: Net.HttpError) {
-            "Error ${e.code}: " + e.body.take(160)
-        } catch (t: Throwable) {
-            "Error: ${t.message}"
+            "Provider returned HTTP ${e.code}."
+        } catch (_: Exception) {
+            "Could not reach the provider. Check the endpoint and connection."
         }
     }
 }

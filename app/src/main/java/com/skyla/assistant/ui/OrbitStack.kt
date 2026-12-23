@@ -121,7 +121,7 @@ fun OrbitStack(
     val n = layers.size
     if (n == 0) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CoreOrb(status.mode, status.level, size = 190.dp)
+            CoreOrb(status.mode, status.level, size = 190.dp, launcher = true)
         }
         return
     }
@@ -132,6 +132,7 @@ fun OrbitStack(
     var driftBase by remember { mutableFloatStateOf(0f) }
     var driftFrom by remember { mutableLongStateOf(0L) }
     var lastTouch by remember { mutableLongStateOf(0L) }
+    var layerJob by remember { mutableStateOf<Job?>(null) }
     var flingJob by remember { mutableStateOf<Job?>(null) }
 
     fun drift(): Float = if (driftFrom < 0) driftBase else driftBase + (clock.value - driftFrom).coerceAtLeast(0) * 0.003f
@@ -155,14 +156,16 @@ fun OrbitStack(
         val cur = layers.getOrNull(active)?.name
         if (cur != null) angles[cur] = (angles[cur] ?: 0f) + driftBase
         driftBase = 0f
-        val steps = ((target - active) % n + n) % n
+        layerJob?.cancel()
+        flingJob?.cancel()
         active = target
         Prefs.activeLayer = target
         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-        scope.launch {
-            val goal = pos.value + steps
-            pos.animateTo(goal, tween(520, easing = FastOutSlowInEasing))
-            pos.snapTo(((goal % n) + n) % n)
+        layerJob = scope.launch {
+            // An interrupted animation may leave pos between two layers.
+            val remaining = ((target - pos.value) % n + n) % n
+            pos.animateTo(pos.value + remaining, tween(520, easing = FastOutSlowInEasing))
+            pos.snapTo(target.toFloat())
         }
     }
 
@@ -170,11 +173,12 @@ fun OrbitStack(
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
         val labelSpace = with(density) { 34.dp.toPx() }
-        val iconBase = with(density) { 52.dp.toPx() }
-        val r = minOf(wPx * 0.36f, (hPx - iconBase * 1.05f - labelSpace) / 2.97f)
+        val geometry = OrbitGeometry.fit(wPx, hPx, with(density) { 52.dp.toPx() }, labelSpace)
+        val iconBase = geometry.iconSize
+        val r = geometry.radius
         val cx = wPx / 2f
-        val cy = r + iconBase * 0.62f
-        val coreDp = with(density) { (r * 1.12f).toDp() }
+        val cy = geometry.centerY
+        val coreDp = with(density) { geometry.coreDiameter.toDp() }
 
         fun depthOf(i: Int): Float {
             var d = (i - pos.value) % n
@@ -186,14 +190,14 @@ fun OrbitStack(
         Box(
             Modifier
                 .fillMaxSize()
-                .pointerInput(n, active, r) {
+                .pointerInput(n, active, geometry) {
                     detectTapGestures { p ->
                         var best = -1
                         var bestErr = Float.MAX_VALUE
                         for (k in 1..2) {
                             if (k >= n) break
                             val pl = plate(k.toFloat())
-                            val yc = cy + pl.oy * r
+                            val yc = geometry.y(k.toFloat())
                             if (p.y < yc) continue
                             val ex = (p.x - cx) / (r * pl.rx)
                             val ey = (p.y - yc) / (r * pl.ry)
@@ -207,11 +211,11 @@ fun OrbitStack(
                         if (best > 0) select((active + best) % n)
                     }
                 }
-                .pointerInput(n, active) {
+                .pointerInput(n, active, geometry) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val dist0 = hypot(down.position.x - cx, down.position.y - cy)
-                        if (dist0 < r * 0.42f || dist0 > r * 1.35f || down.position.y > cy + r * 1.12f) return@awaitEachGesture
+                        if (dist0 < geometry.coreDiameter * 0.5f || dist0 > r * 1.35f || down.position.y > cy + r * 1.12f) return@awaitEachGesture
                         flingJob?.cancel()
                         pauseDrift()
                         val name = layers[active].name
@@ -289,7 +293,7 @@ fun OrbitStack(
                 ) {
                     Canvas(Modifier.fillMaxSize()) {
                         val pl = plate(depthOf(i))
-                        val c = Offset(cx, cy + pl.oy * r)
+                        val c = Offset(cx, geometry.y(depthOf(i)))
                         if (front) {
                             val rr = r * pl.rx
                             drawCircle(
@@ -318,7 +322,7 @@ fun OrbitStack(
                                 Brush.radialGradient(listOf(Sky.Electric.copy(alpha = 0.16f), Sky.Electric.copy(alpha = 0.04f), Color.Transparent), center = c, radius = rx),
                                 topLeft = Offset(c.x - rx, c.y - ry), size = Size(rx * 2f, ry * 2f)
                             )
-                            drawOval(Sky.Steel.copy(alpha = 0.6f), Offset(c.x - rx, c.y - ry), Size(rx * 2f, ry * 2f), style = Stroke(2.2f))
+                            drawOval(Sky.Ice.copy(alpha = 0.70f), Offset(c.x - rx, c.y - ry), Size(rx * 2f, ry * 2f), style = Stroke(2.2f))
                             drawOval(
                                 Sky.Copper.copy(alpha = 0.45f), Offset(c.x - rx * 1.1f, c.y - ry * 1.1f), Size(rx * 2.2f, ry * 2.2f),
                                 style = Stroke(1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 11f)))
@@ -328,7 +332,7 @@ fun OrbitStack(
                     layer.apps.forEachIndexed { j, app ->
                         fun ang(): Double {
                             val base = (angles[layer.name] ?: 0f) + drift() * (if (i == active) 1f else 0.6f)
-                            return Math.toRadians((base + j * 360.0 / m) - 90.0)
+                            return Math.toRadians((base + j * 360.0 / m) + if (m == 1) 90.0 else -90.0)
                         }
                         LayerIcon(
                             app = app,
@@ -342,7 +346,7 @@ fun OrbitStack(
                                 val a = ang()
                                 IntOffset(
                                     (cx + r * pl.rx * cos(a) - iconPx / 2).roundToInt(),
-                                    (cy + r * pl.oy + r * pl.ry * sin(a) - iconPx / 2).roundToInt()
+                                    (geometry.y(depthOf(i)) + r * pl.ry * sin(a) - iconPx / 2).roundToInt()
                                 )
                             },
                             tappable = { depthOf(i) < 0.5f || sin(ang()) > -0.3 },
@@ -351,8 +355,8 @@ fun OrbitStack(
                                 val pl = plate(dd)
                                 val k = (dd.coerceIn(0f, 1f))
                                 val sn = sin(ang()).toFloat()
-                                val persp = 1f - k * (0.16f - 0.16f * sn)
-                                val fade = (1f - k * (0.5f - 0.5f * sn) * 0.95f).coerceIn(0f, 1f)
+                                val persp = 1f - k * (0.09f - 0.09f * sn)
+                                val fade = (1f - k * (0.5f - 0.5f * sn) * 0.55f).coerceIn(0f, 1f)
                                 pl.sc * persp to fade
                             }
                         )
@@ -364,8 +368,9 @@ fun OrbitStack(
                     .zIndex(10f)
                     .offset { IntOffset((cx - with(density) { coreDp.toPx() } / 2).roundToInt(), (cy - with(density) { coreDp.toPx() } / 2).roundToInt()) }
                     .size(coreDp)
+                    .clip(CircleShape)
                     .onGloballyPositioned { coords -> onCorePositioned(coords.boundsInRoot().center) }
-                    .semantics { contentDescription = "Skyla core" }
+                    .semantics { contentDescription = "Skyla core. Tap for apps, hold to talk or cancel." }
                     .combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -374,7 +379,7 @@ fun OrbitStack(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                CoreOrb(status.mode, status.level, size = coreDp)
+                CoreOrb(status.mode, status.level, size = coreDp, launcher = true)
             }
             LayerDots(
                 names = layers.map { it.name },
@@ -481,15 +486,17 @@ private fun LayerIcon(
 private fun LayerDots(names: List<String>, active: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     Box(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            names.forEachIndexed { i, _ ->
+            names.forEachIndexed { i, name ->
                 Box(
-                    Modifier
-                        .padding(horizontal = 3.dp)
-                        .size(if (i == active) 9.dp else 6.dp)
+                    Modifier.size(24.dp)
+                        .semantics { contentDescription = "Layer dot $name" }
+                        .clickable { onPick(i) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(if (i == active) 9.dp else 6.dp)
                         .clip(CircleShape)
-                        .background(if (i == active) Sky.Electric else Sky.Steel.copy(alpha = 0.45f))
-                        .clickable { onPick(i) }
-                )
+                        .background(if (i == active) Sky.Electric else Sky.Steel.copy(alpha = 0.6f)))
+                }
             }
             Spacer(Modifier.width(10.dp))
             Text(
@@ -500,14 +507,14 @@ private fun LayerDots(names: List<String>, active: Int, onPick: (Int) -> Unit, m
     }
 }
 
-private class Plate(val oy: Float, val rx: Float, val ry: Float, val sc: Float, val al: Float)
+private class Plate(val rx: Float, val ry: Float, val sc: Float, val al: Float)
 
 private val plateKeys = listOf(
-    -1f to Plate(-0.55f, 1.3f, 1.3f, 1.3f, 0f),
-    0f to Plate(0f, 1f, 1f, 1f, 1f),
-    1f to Plate(1.17f, 0.96f, 0.28f, 0.84f, 1f),
-    2f to Plate(1.70f, 0.90f, 0.23f, 0.70f, 0.85f),
-    3f to Plate(2.05f, 0.84f, 0.19f, 0.58f, 0f)
+    -1f to Plate(0.94f, 0.94f, 0.90f, 0f),
+    0f to Plate(1f, 1f, 1f, 1f),
+    1f to Plate(0.96f, 0.26f, 0.84f, 1f),
+    2f to Plate(0.90f, 0.22f, 0.70f, 0.95f),
+    3f to Plate(0.82f, 0.18f, 0.58f, 0f)
 )
 
 private fun plate(d: Float): Plate {
@@ -518,7 +525,7 @@ private fun plate(d: Float): Plate {
         if (x <= x1) {
             val t = ((x - x0) / (x1 - x0)).coerceIn(0f, 1f)
             fun l(p: Float, q: Float) = p + (q - p) * t
-            return Plate(l(a.oy, b.oy), l(a.rx, b.rx), l(a.ry, b.ry), l(a.sc, b.sc), l(a.al, b.al))
+            return Plate(l(a.rx, b.rx), l(a.ry, b.ry), l(a.sc, b.sc), l(a.al, b.al))
         }
     }
     return plateKeys.last().second

@@ -11,7 +11,7 @@ class AssistActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Prefs.setupDone && hasPerm(this, Manifest.permission.RECORD_AUDIO)) {
-            SkylaService.send(this, SkylaService.ACTION_LISTEN)
+            SkylaService.send(this, SkylaService.ACTION_LISTEN, assistantEntry = true)
         } else {
             startActivity(Intent(this, SetupActivity::class.java).putExtra("force", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }

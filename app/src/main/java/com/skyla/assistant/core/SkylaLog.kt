@@ -18,7 +18,7 @@ object SkylaLog {
     @Synchronized
     fun add(tag: String, text: String) {
         try {
-            android.util.Log.i("Skyla", "$tag | $text")
+            if (com.skyla.assistant.BuildConfig.DEBUG) android.util.Log.i("Skyla", "$tag | $text")
         } catch (_: Throwable) {
         }
         val list = _entries.value.toMutableList()
@@ -28,7 +28,7 @@ object SkylaLog {
     }
 
     fun error(tag: String, t: Throwable) {
-        add(tag, "${t.javaClass.simpleName}: ${t.message ?: ""} @ ${t.stackTrace.take(3).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }}")
+        add(tag, "${t.javaClass.simpleName} @ ${t.stackTrace.take(3).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }}")
     }
 
     fun clear() {

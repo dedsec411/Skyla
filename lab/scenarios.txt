@@ -1,0 +1,12 @@
+MARK|section: startup state|0||
+STATE||2|STATE|
+MARK|section: skyla lock screen|0||
+CANCEL||2||
+KEY|3|3||
+KEY|223|4|LOCK:lock|
+KEY|224|3||
+SHOT|90_skyla_lock_screen|0||
+AUDIO|s_pos_0_1.0_1.wav|14|Status\(what=time|
+SHOT|91_lock_screen_talking|0||
+WAIT||10||
+SHOT|92_lock_screen_after|0||

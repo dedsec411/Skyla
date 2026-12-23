@@ -1,6 +1,6 @@
 package com.skyla.assistant.brain
 
-import com.skyla.assistant.core.Prefs
+import com.skyla.assistant.actions.AppAgent
 import android.content.Context
 import com.skyla.assistant.actions.Actions
 import com.skyla.assistant.actions.ContactFinder
@@ -12,12 +12,10 @@ import com.skyla.assistant.ui.UnlockGate
 object Brain {
     @Volatile private var pending: Pending? = null
     @Volatile private var lastCmd: Cmd? = null
-    @Volatile var understood = true
-        private set
+
 
     fun lastCommand(): Cmd? = lastCmd
 
-    private val yes = Regex("^(yes|yeah|yep|yup|ya|yea|sure|ok|okay|send|send it|do it|go ahead|correct|right|confirm|of course|please do|haan|han|ji|absolutely|definitely|perfect|sounds good|that's right|thats right)\\b")
     private val no = Regex("^(no|nope|nah|don't|do not|cancel|stop|never ?mind|wait|not now|nahi|nhi)\\b")
 
     fun hasPending() = pending?.expired() == false
@@ -30,85 +28,83 @@ object Brain {
         pending = null
     }
 
-    fun handle(context: Context, raw: String): Reply {
-        UnlockGate.queuedThisTurn = false
+    fun takePending(): Pending? = pending.also { pending = null }
+
+    fun handle(context: Context, raw: String, followUp: Pending?, active: () -> Boolean): Reply {
         lastCmd = null
-        understood = true
         val r = try {
-            handleInner(context, raw)
+            handleInner(context, raw, followUp, active)
         } catch (t: Throwable) {
             SkylaLog.error("BRAIN", t)
             Reply(Persona.error())
         }
-        val needsUnlock = UnlockGate.queuedThisTurn
-        val out = if (needsUnlock && !r.say.contains("unlock", true)) r.copy(say = (r.say + " Unlock your phone and I'll finish it.").trim()) else r
-        val isPrivate = Actions.dryRun && (lastCmd is Cmd.ReadSms || lastCmd is Cmd.ReadNotifications || lastCmd is Cmd.ReadScreen)
-        val shown = if (isPrivate) "[private, ${out.say.length} chars]" else out.say.ifBlank { "(silent)" }
-        SkylaLog.add("SAY", shown + if (out.expectReply) "  [waiting for reply]" else "")
-        return out
+        SkylaLog.add("SAY", if (r.expectReply) "waiting for reply" else "response ready")
+        return r
     }
 
-    private fun handleInner(context: Context, raw: String): Reply {
+    private fun handleInner(context: Context, raw: String, followUp: Pending?, active: () -> Boolean): Reply {
+        if (!active()) return Reply("")
         val text = CommandParser.clean(raw)
-        SkylaLog.add("INPUT", "\"$raw\" -> \"$text\"")
-        if (text.isBlank()) {
-            pending = null
-            return if (raw.isBlank()) Reply(Persona.didntCatch()) else Reply(Persona.wakeReply(), expectReply = true)
-        }
-        val p = pending
-        if (p != null) {
-            pending = null
-            if (!p.expired()) {
-                val r = resolve(context, p, text)
-                if (r != null) return remember(r)
+        if (followUp != null) {
+            if (text.isBlank() || followUp.expired() || UnlockGate.needsUnlock(context)) {
+                if (followUp is Pending.AgentConfirm) AppAgent.stop()
+                return if (UnlockGate.needsUnlock(context)) CommandPolicy.unlockRequired() else Reply("Cancelled.")
             }
+            resolve(context, followUp, text, raw)?.let { return it }
         }
-        var cmd = CommandParser.parse(text)
-        if (cmd is Cmd.WhoWhat && !meaty(cmd.query)) cmd = null
-        if (cmd == null || cmd is Cmd.WebSearch || cmd is Cmd.WhoWhat) {
-            Regex("^(.{3,}?) (?:on|in|using|with) (?:the |my )?([a-z0-9][a-z0-9 .&+'-]{1,24}?)(?: app)?$").find(text)?.let { m ->
-                val name = m.groupValues[2].trim()
-                if (!Regex("^(google|chrome|the web|web|internet|browser|youtube|maps|google maps|phone|my phone|english|urdu|hindi|arabic)$").matches(name)) {
-                    val app = com.skyla.assistant.actions.AppIndex.match(context, name)
-                    if (app != null && app.pkg != context.packageName && app.label.lowercase().startsWith(name.take(3))) cmd = Cmd.InApp(app.label, m.groupValues[1])
-                }
-            }
-        }
+        if (text.isBlank()) return if (raw.isBlank()) Reply(Persona.didntCatch()) else Reply(Persona.wakeReply(), expectReply = true)
+        val parsed = CommandParser.parse(text)
+        if (UnlockGate.needsUnlock(context) && !CommandPolicy.allowedWhileLocked(parsed)) return CommandPolicy.unlockRequired()
+        val cmd = resolveAppTask(context, text, parsed.takeUnless { it is Cmd.WhoWhat && !meaty(it.query) })
         lastCmd = cmd
         val online = Net.isOnline(context)
-        val aiReady = OnlineBrain.ready(context)
-        SkylaLog.add("CMD", (cmd?.toString() ?: "no offline match") + if (aiReady) " | AI ready" else if (!online) " | offline" else if (Prefs.aiEnabled && Prefs.aiKey.isNotBlank()) " | AI resting" else " | online, no AI key")
+        val aiReady = (cmd == null || cmd.conversational) && !UnlockGate.needsUnlock(context) && OnlineBrain.ready(context)
+        SkylaLog.add("CMD", if (cmd is Cmd.Status) cmd.toString() else cmd?.javaClass?.simpleName ?: "no offline match")
+        if (!active()) return Reply("")
         if (cmd != null && !(cmd.conversational && aiReady)) {
-            return remember(Actions.execute(context, cmd))
+            return Actions.execute(context, cmd)
         }
-        if (aiReady) {
+        if (aiReady && !UnlockGate.needsUnlock(context)) {
             try {
-                val ai = OnlineBrain.ask(context, raw.trim())
+                val ai = OnlineBrain.ask(context, raw.trim(), active)
+                if (!active()) return Reply("")
                 if (ai != null) {
-                    SkylaLog.add("AI", "say=\"${ai.say}\" actions=${ai.actions}")
-                    return remember(runAi(context, ai))
+                    return runAi(context, ai, active)
                 }
             } catch (t: Throwable) {
                 SkylaLog.error("AI", t)
             }
-            if (cmd != null) return remember(Actions.execute(context, cmd))
         }
-        if (cmd != null) return remember(Actions.execute(context, cmd))
+        if (!active()) return Reply("")
+        if (cmd != null) return Actions.execute(context, cmd)
         if (!looksLikeQuestion(text)) {
-            understood = false
             return Reply(Persona.notACommand(text))
         }
+        if (UnlockGate.needsUnlock(context)) return CommandPolicy.unlockRequired()
         if (online) {
             val ans = try {
                 Knowledge.quickAnswer(text)
             } catch (_: Throwable) {
                 null
             }
+            if (!active()) return Reply("")
             if (ans != null) return Reply(ans)
             return Actions.execute(context, Cmd.WebSearch(text)).copy(say = "I'm not sure, so let me search that for you!")
         }
-        understood = false
         return Reply(Persona.offlineUnknown())
+    }
+
+    private fun resolveAppTask(context: Context, text: String, cmd: Cmd?): Cmd? {
+        if (cmd == null || cmd is Cmd.WebSearch || cmd is Cmd.WhoWhat) {
+            Regex("^(.{3,}?) (?:on|in|using|with) (?:the |my )?([a-z0-9][a-z0-9 .&+'-]{1,24}?)(?: app)?$").find(text)?.let { m ->
+                val name = m.groupValues[2].trim()
+                if (!Regex("^(google|chrome|the web|web|internet|browser|youtube|maps|google maps|phone|my phone|english|urdu|hindi|arabic)$").matches(name)) {
+                    val app = com.skyla.assistant.actions.AppIndex.match(context, name)
+                    if (app != null && app.pkg != context.packageName && app.label.lowercase().startsWith(name.take(3))) return Cmd.InApp(app.label, m.groupValues[1])
+                }
+            }
+        }
+        return cmd
     }
 
     private val questionStart = Regex("^(who|whom|whose|what|what's|whats|when|where|why|how|which|is|are|was|were|do|does|did|can|could|should|will|would|tell me|define|explain|meaning|search|look up|google|find|show me|give me)\\b")
@@ -117,16 +113,6 @@ object Brain {
 
     private fun meaty(q: String): Boolean = q.lowercase().split(Regex("[^a-z0-9']+")).any { it.length >= 4 && it !in stop }
 
-    fun wouldUnderstand(raw: String): Boolean {
-        val t = CommandParser.clean(raw)
-        if (t.isBlank()) return false
-        val c = CommandParser.parse(t)
-        val words = t.split(" ").size
-        if (c is Cmd.WhoWhat) return meaty(c.query) && words in 3..12 && questionStart.containsMatchIn(t)
-        if (c is Cmd.WebSearch) return words <= 14 && Regex("^(search|google|look up|find)\\b").containsMatchIn(t)
-        if (c != null) return true
-        return questionStart.containsMatchIn(t) && words in 3..14 && meaty(t)
-    }
 
     private fun looksLikeQuestion(text: String): Boolean {
         if (!meaty(text)) return false
@@ -137,24 +123,18 @@ object Brain {
         return text.trim().endsWith("?") || text.trim().split(Regex("\\s+")).size >= 4
     }
 
-    private fun remember(r: Reply): Reply {
-        pending = r.pending
-        return r
-    }
-
-    private fun runAi(context: Context, ai: AiResult): Reply {
+    private fun runAi(context: Context, ai: AiResult, active: () -> Boolean): Reply {
         if (ai.actions.isEmpty()) return Reply(ai.say.ifBlank { Persona.ack() })
         val infos = mutableListOf<String>()
         val posts = mutableListOf<() -> Unit>()
-        var expect = false
-        var pend: Pending? = null
         for (c in ai.actions) {
-            val r = Actions.execute(context, c, fromAi = true)
+            if (!active()) return Reply("")
+            if (UnlockGate.needsUnlock(context)) return CommandPolicy.unlockRequired()
+            val r = Actions.execute(context, c)
             r.post?.let { posts.add(it) }
             if (r.pending != null) {
-                pend = r.pending
-                expect = true
-                infos.add(r.say)
+                // Never overwrite a question or let a model announce success before approval.
+                return r
             } else if (Actions.isInformational(c) || r.say.contains("need", true) || r.say.contains("couldn't", true) || r.say.contains("can't", true)) {
                 if (r.say.isNotBlank()) infos.add(r.say)
             }
@@ -162,55 +142,46 @@ object Brain {
         val say = listOf(ai.say, infos.joinToString(" ")).filter { it.isNotBlank() }.joinToString(" ")
         return Reply(
             say.ifBlank { Persona.done() },
-            expectReply = expect,
-            post = if (posts.isEmpty()) null else ({ posts.forEach { it() } }),
-            pending = pend
+            post = if (posts.isEmpty()) null else ({ posts.forEach { it() } })
         )
     }
 
-    private fun resolve(context: Context, p: Pending, text: String): Reply? {
-        val isYes = yes.containsMatchIn(text)
+    private fun resolve(context: Context, p: Pending, text: String, raw: String): Reply? {
+        val isYes = Confirmation.approved(raw)
         val isNo = no.containsMatchIn(text)
-        if (text.matches(Regex("^(cancel|never ?mind|forget it|stop)$"))) return Reply(Persona.cancelled())
+        if (p !is Pending.AgentConfirm && text.matches(Regex("^(cancel|never ?mind|forget it|stop)$"))) return Reply(Persona.cancelled())
         return when (p) {
             is Pending.WaCallWho -> Actions.waCall(context, text, p.video)
             is Pending.InAppBody -> Actions.execute(context, Cmd.InApp(p.app, "${p.goal} saying \"$text\""))
-            is Pending.AgentConfirm -> when {
-                isYes || Regex("\\b(send|post|do it|go ahead|call)\\b").containsMatchIn(text) -> {
-                    com.skyla.assistant.actions.AppAgent.confirmation?.complete(true)
-                    Reply("On it!")
-                }
-                isNo -> {
-                    com.skyla.assistant.actions.AppAgent.confirmation?.complete(false)
-                    Reply("")
-                }
-                else -> {
-                    com.skyla.assistant.actions.AppAgent.confirmation?.complete(false)
-                    Reply("")
-                }
+            is Pending.AgentConfirm -> {
+                com.skyla.assistant.actions.AppAgent.confirmation?.complete(isYes)
+                Reply("")
             }
+            is Pending.DeleteConfirm -> if (isYes) Actions.deleteConfirmed(context, p.target) else Reply("Nothing was deleted.")
+            is Pending.CallConfirm -> if (isYes) Actions.placeConfirmedCall(context, p) else Reply("I won't call.")
+            is Pending.ClickConfirm -> if (isYes) Actions.clickConfirmed(p) else Reply("Cancelled.")
             is Pending.SmsConfirm -> when {
                 isYes -> Actions.sendSms(context, p.name, p.number, p.body)
                 isNo -> Reply("Okay, I won't send it.")
-                text.startsWith("change it to ") || text.startsWith("say ") -> Actions.smsTo(context, p.name, p.number, text.removePrefix("change it to ").removePrefix("say "), false)
-                else -> null
+                text.startsWith("change it to ") || text.startsWith("say ") -> Actions.smsTo(context, p.name, p.number, text.removePrefix("change it to ").removePrefix("say "))
+                else -> Reply("I left it unsent.")
             }
             is Pending.WaConfirm -> when {
                 isYes -> Actions.sendWa(context, p.name, p.number, p.body)
                 isNo -> Reply("Okay, not sending it.")
-                text.startsWith("change it to ") || text.startsWith("say ") -> Actions.waTo(context, p.name, p.number, text.removePrefix("change it to ").removePrefix("say "), false)
-                else -> null
+                text.startsWith("change it to ") || text.startsWith("say ") -> Actions.waTo(context, p.name, p.number, text.removePrefix("change it to ").removePrefix("say "))
+                else -> Reply("I left it unsent.")
             }
-            is Pending.SmsBody -> Actions.smsTo(context, p.name, p.number, text, false)
-            is Pending.WaBody -> Actions.waTo(context, p.name, p.number, text, false)
+            is Pending.SmsBody -> Actions.smsTo(context, p.name, p.number, text)
+            is Pending.WaBody -> Actions.waTo(context, p.name, p.number, text)
             is Pending.CallWho -> Actions.call(context, text.removePrefix("call ").removePrefix("my "))
             is Pending.SmsWho -> {
                 val hit = ContactFinder.best(context, text.removePrefix("to ").removePrefix("my ")) ?: return Reply("I still can't find them. Try their full name?")
-                Actions.smsTo(context, hit.name, hit.number, p.body, false)
+                Actions.smsTo(context, hit.name, hit.number, p.body)
             }
             is Pending.WaWho -> {
                 val hit = ContactFinder.best(context, text.removePrefix("to ").removePrefix("my ")) ?: return Reply("I still can't find them. Try their full name?")
-                Actions.waTo(context, hit.name, hit.number, p.body, false)
+                Actions.waTo(context, hit.name, hit.number, p.body)
             }
             is Pending.ContactPick -> {
                 val idx = when {
@@ -221,11 +192,11 @@ object Brain {
                 if (idx !in p.options.indices) return null
                 val (name, number) = p.options[idx]
                 when (p.action) {
-                    "call" -> Actions.dial(context, name, number)
-                    "wacall" -> Actions.waCallTo(context, name, number, false)
-                    "wavideo" -> Actions.waCallTo(context, name, number, true)
-                    "sms" -> Actions.smsTo(context, name, number, p.body, false)
-                    else -> Actions.waTo(context, name, number, p.body, false)
+                    "call" -> Actions.confirmCall(name, number)
+                    "wacall" -> Actions.confirmCall(name, number, false)
+                    "wavideo" -> Actions.confirmCall(name, number, true)
+                    "sms" -> Actions.smsTo(context, name, number, p.body)
+                    else -> Actions.waTo(context, name, number, p.body)
                 }
             }
             is Pending.AlarmTime -> {

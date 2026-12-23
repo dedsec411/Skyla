@@ -1,0 +1,14 @@
+package com.skyla.assistant.brain
+
+/** Default deny. A weather request must never fall back to home or GPS while locked. */
+object CommandPolicy {
+    fun allowedWhileLocked(cmd: Cmd?): Boolean = when (cmd) {
+        Cmd.Cancel, is Cmd.Calculate, is Cmd.Flashlight -> true
+        is Cmd.Weather -> !cmd.place.isNullOrBlank()
+        is Cmd.Status -> cmd.what in setOf("time", "date", "battery", "network")
+        is Cmd.Control -> cmd.what in setOf("quiet", "wake_off")
+        else -> false
+    }
+
+    fun unlockRequired() = Reply("Please unlock your phone and ask again.")
+}

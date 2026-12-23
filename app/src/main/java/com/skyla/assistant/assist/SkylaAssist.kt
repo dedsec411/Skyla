@@ -38,7 +38,7 @@ class SkylaSession(context: Context) : VoiceInteractionSession(context) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         SkylaLog.add("ASSIST", "assist gesture")
-        SkylaService.send(context, SkylaService.ACTION_LISTEN)
+        SkylaService.send(context, SkylaService.ACTION_LISTEN, assistantEntry = true)
         hide()
     }
 }

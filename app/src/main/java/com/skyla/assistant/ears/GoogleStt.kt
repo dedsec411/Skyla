@@ -36,11 +36,10 @@ class GoogleStt(context: Context) {
 
     fun available(): Boolean = googleComponent(ctx) != null
 
-    fun listen(onPartial: (String) -> Unit, onResult: (String?) -> Unit) {
+    fun listen(requireFinal: Boolean, onPartial: (String) -> Unit, onResult: (String?) -> Unit) {
         cancel()
         val mySession = ++session
         val deadline = System.currentTimeMillis() + Prefs.listenWaitSec * 1000L
-        var lastPartial = ""
         var finished = false
         fun finish(v: String?) {
             if (finished || mySession != session) return
@@ -55,24 +54,26 @@ class GoogleStt(context: Context) {
                 if (comp != null) SpeechRecognizer.createSpeechRecognizer(ctx, comp) else SpeechRecognizer.createSpeechRecognizer(ctx)
             } catch (t: Throwable) {
                 SkylaLog.error("STT", t)
-                finish(null)
+                finish(if (requireFinal) "" else null)
                 return
             }
             recognizer?.destroy()
             recognizer = sr
             sr.setRecognitionListener(object : RecognitionListener {
+                private fun current() = !finished && session == mySession && recognizer === sr
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {
-                    SkylaState.level(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+                    if (current()) SkylaState.level(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
                 }
 
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
                 override fun onError(error: Int) {
-                    SkylaLog.add("STT", "google error $error, partial \"$lastPartial\"")
+                    if (!current()) return
+                    SkylaLog.add("STT", "google error $error")
                     when {
-                        lastPartial.isNotBlank() -> finish(lastPartial)
+                        requireFinal -> finish("")
                         (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && System.currentTimeMillis() < deadline -> {
                             main.postDelayed({ attempt() }, 80)
                         }
@@ -82,21 +83,18 @@ class GoogleStt(context: Context) {
                 }
 
                 override fun onResults(results: Bundle?) {
+                    if (!current()) return
                     val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val best = list?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial
-                    if (best.isBlank() && System.currentTimeMillis() < deadline) {
+                    val best = list?.firstOrNull().orEmpty()
+                    if (!requireFinal && best.isBlank() && System.currentTimeMillis() < deadline) {
                         main.postDelayed({ attempt() }, 80)
                     } else finish(best)
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
+                    if (!current()) return
                     val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    list?.firstOrNull()?.let {
-                        if (it.isNotBlank()) {
-                            lastPartial = it
-                            onPartial(it)
-                        }
-                    }
+                    list?.firstOrNull()?.takeIf { it.isNotBlank() }?.let(onPartial)
                 }
 
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -108,15 +106,16 @@ class GoogleStt(context: Context) {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, Prefs.endPauseMs.toLong() + 500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, Prefs.endPauseMs.toLong() + 500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, Prefs.listenWaitSec * 1000L)
+                // The start timeout is not the minimum length of a spoken command.
+                val pause = if (requireFinal) Prefs.endPauseMs.toLong() else minOf(Prefs.endPauseMs.toLong(), 550L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, pause)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, pause)
             }
             try {
                 sr.startListening(intent)
             } catch (t: Throwable) {
                 SkylaLog.error("STT", t)
-                finish(if (lastPartial.isNotBlank()) lastPartial else null)
+                finish(if (requireFinal) "" else null)
             }
         }
         attempt()

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".debug.TestReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.skyla.test.TEXT" />
+                <action android:name="com.skyla.test.PARSE" />
+                <action android:name="com.skyla.test.AUDIO" />
+                <action android:name="com.skyla.test.LISTEN" />
+                <action android:name="com.skyla.test.CANCEL" />
+                <action android:name="com.skyla.test.DRYRUN" />
+                <action android:name="com.skyla.test.SPEAK" />
+                <action android:name="com.skyla.test.PREF" />
+                <action android:name="com.skyla.test.STATE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

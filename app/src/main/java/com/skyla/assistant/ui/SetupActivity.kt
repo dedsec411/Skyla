@@ -152,7 +152,7 @@ fun SetupScreen(tick: Int, onDone: () -> Unit) {
         val pm = ctx.getSystemService(PowerManager::class.java)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         listOf(
-            SetupItem("Microphone", "So I can hear \"Skyla\" and your commands. Everything I hear offline stays on your phone.", true,
+            SetupItem("Microphone", "Wake detection and Skyla speech recognition run on this phone. Google recognition may send audio off device. Online answers and searches can send request text.", true,
                 hasPerm(ctx, Manifest.permission.RECORD_AUDIO), "Allow") { permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
             SetupItem("Notifications", "Lets me show reminders and stay running in the background.", true,
                 Build.VERSION.SDK_INT < 33 || hasPerm(ctx, Manifest.permission.POST_NOTIFICATIONS), "Allow") {
@@ -160,7 +160,7 @@ fun SetupScreen(tick: Int, onDone: () -> Unit) {
             },
             SetupItem("Calls, texts & contacts", "So I can call people, send and read texts, and find your contacts by name.", false,
                 phonePerms.all { hasPerm(ctx, it) }, "Allow") { permLauncher.launch(phonePerms.toTypedArray()) },
-            SetupItem("Skyla Control (Accessibility)", "My superpower. Lets me open apps from anywhere, flip Wi-Fi and Bluetooth, tap buttons, scroll, type, read your screen, take screenshots, lock the phone and auto-send WhatsApps. If the switch is greyed out, tap \"Allow restricted\" first.", false,
+            SetupItem("Skyla Control (Accessibility)", "Lets Skyla read screen text, tap, type, scroll, change settings and lock the phone at your request. In-app AI tasks can send visible text, including messages, to your provider only if you also enable screen sharing in Settings.", false,
                 SkylaAccessibilityService.isEnabled(ctx), "Turn on") { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             SetupItem("Allow restricted settings", "Samsung blocks accessibility for apps installed from an APK. Open my App info, tap the three dots at the top right, then \"Allow restricted settings\". Then come back and turn on Skyla Control.", false,
                 SkylaAccessibilityService.isEnabled(ctx), "App info") { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)) },

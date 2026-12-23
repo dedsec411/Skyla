@@ -15,7 +15,6 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -23,10 +22,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -65,7 +61,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.DropdownMenu
@@ -241,7 +236,6 @@ fun HomeScreen(libraryOpen: MutableState<Boolean>, appsVersion: Int) {
     var now by remember { mutableStateOf(Date()) }
     var battery by remember { mutableIntStateOf(-1) }
     var charging by remember { mutableStateOf(false) }
-    var typing by remember { mutableStateOf(false) }
     var coreCenter by remember { mutableStateOf(Offset.Unspecified) }
     var orbitVersion by remember { mutableIntStateOf(0) }
     var weather by remember { mutableStateOf(com.skyla.assistant.actions.Knowledge.lastNow) }
@@ -342,23 +336,6 @@ fun HomeScreen(libraryOpen: MutableState<Boolean>, appsVersion: Int) {
                 )
             }
             StatusLine(status)
-            Spacer(Modifier.height(12.dp))
-            AnimatedVisibility(typing, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                Column {
-                    AskBar { typing = false }
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-            BottomControls(
-                typing = typing,
-                onKeyboard = { typing = !typing },
-                onMic = {
-                    if (status.mode == Mode.LISTENING || status.mode == Mode.SPEAKING || status.mode == Mode.THINKING) {
-                        SkylaService.send(ctx, SkylaService.ACTION_CANCEL)
-                    } else SkylaService.send(ctx, SkylaService.ACTION_LISTEN)
-                },
-                listening = status.mode == Mode.LISTENING
-            )
             Spacer(Modifier.height(10.dp))
         }
         if (reveal > 0.001f) {
@@ -689,7 +666,7 @@ fun StatusLine(status: SkylaStatus) {
         Mode.OFF -> "Hold the core to wake me up"
         Mode.LOADING -> "Booting up my systems..."
         Mode.SLEEPING -> "Hold the core to talk to me"
-        Mode.WAKE -> if (status.reply.isNotBlank()) status.reply else "Say “Skyla”"
+        Mode.WAKE -> ""
         Mode.LISTENING -> status.heard.ifBlank { "I'm listening..." }
         Mode.THINKING -> status.heard.ifBlank { "Thinking..." }
         Mode.SPEAKING -> status.reply
@@ -698,15 +675,15 @@ fun StatusLine(status: SkylaStatus) {
         Mode.LISTENING -> "LISTENING"
         Mode.THINKING -> "PROCESSING"
         Mode.SPEAKING -> "SKYLA"
-        Mode.WAKE -> if (status.heard.isNotBlank()) "YOU SAID: ${status.heard.uppercase().take(40)}" else "TAP CORE FOR APPS  ·  HOLD TO TALK"
+        Mode.WAKE -> "TAP CORE FOR APPS  ·  HOLD TO TALK"
         else -> ""
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (sub.isNotBlank()) {
             Text(sub, fontFamily = Sky.Orbitron, fontSize = 10.sp, color = Sky.Cyan, letterSpacing = 2.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(6.dp))
+            if (main.isNotBlank()) Spacer(Modifier.height(6.dp))
         }
-        Text(
+        if (main.isNotBlank()) Text(
             main,
             fontFamily = Sky.Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = Sky.Text,
             textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 23.sp
@@ -718,40 +695,6 @@ fun StatusLine(status: SkylaStatus) {
     }
 }
 
-@Composable
-fun BottomControls(typing: Boolean, onKeyboard: () -> Unit, onMic: () -> Unit, listening: Boolean) {
-    val clock = hudClock()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(if (typing) Sky.Violet.copy(alpha = 0.35f) else Sky.Panel.copy(alpha = 0.7f))
-                .border(1.dp, Sky.Violet.copy(alpha = 0.5f), CircleShape)
-                .clickable { onKeyboard() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Rounded.Keyboard, "Type", tint = Sky.Text)
-        }
-        Spacer(Modifier.width(22.dp))
-        Box(
-            Modifier
-                .size(64.dp)
-                .graphicsLayer {
-                    val s = if (listening) 1.06f + 0.06f * kotlin.math.sin(clock.value / 700.0 * Math.PI).toFloat() else 1f
-                    scaleX = s
-                    scaleY = s
-                }
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Sky.Violet, Sky.Cyan)))
-                .clickable { onMic() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(if (listening) Icons.Rounded.Close else Icons.Rounded.Mic, "Talk", tint = Color.White, modifier = Modifier.size(30.dp))
-        }
-        Spacer(Modifier.width(68.dp))
-    }
-}
 
 @Composable
 fun AskBar(onSent: () -> Unit) {
@@ -806,7 +749,8 @@ fun AskBar(onSent: () -> Unit) {
 @Composable
 fun AppLibrary(appsVersion: Int, reveal: Float, onClose: () -> Unit, onOrbitChanged: () -> Unit) {
     val ctx = LocalContext.current
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var typing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
     val apps by produceState(emptyList<AppEntry>(), appsVersion, version) {
         value = withContext(Dispatchers.IO) { AppIndex.visible(ctx) }
@@ -834,10 +778,16 @@ fun AppLibrary(appsVersion: Int, reveal: Float, onClose: () -> Unit, onOrbitChan
                     Text("LIBRARY", fontFamily = Sky.Orbitron, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sky.Text, letterSpacing = 4.sp)
                     Text("${apps.size} APPS · HOLD AN APP TO MOVE IT TO A LAYER", fontFamily = Sky.Orbitron, fontSize = 9.sp, color = Sky.Cyan, letterSpacing = 1.5.sp)
                 }
+                IconButton(onClick = { typing = !typing }) {
+                    if (typing) Icon(Icons.Rounded.Search, "Search apps", tint = Sky.Cyan)
+                    else Icon(Icons.Rounded.Keyboard, "Type to Skyla", tint = Sky.TextDim)
+                }
                 IconButton(onClick = { ctx.startActivity(Intent(ctx, SettingsActivity::class.java)) }) { Icon(Icons.Rounded.Settings, "Settings", tint = Sky.TextDim) }
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Close", tint = Sky.Text) }
             }
-            Row(
+            if (typing) {
+                AskBar { onClose() }
+            } else Row(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
@@ -868,7 +818,7 @@ fun AppLibrary(appsVersion: Int, reveal: Float, onClose: () -> Unit, onOrbitChan
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                itemsIndexed(filtered, key = { _, a -> a.key }) { index, app ->
+                itemsIndexed(if (typing) apps else filtered, key = { _, a -> a.key }) { index, app ->
                     var menu by remember { mutableStateOf(false) }
                     val stagger = ((reveal - 0.25f - (index % 28) * 0.015f) / 0.45f).coerceIn(0f, 1f)
                     Box(

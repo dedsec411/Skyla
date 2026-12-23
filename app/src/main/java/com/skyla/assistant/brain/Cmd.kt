@@ -12,6 +12,7 @@ sealed class Cmd {
     data class Reminder(val text: String?, val time: ClockTime?, val inSeconds: Int?) : Cmd()
     object ListReminders : Cmd()
     object CancelReminders : Cmd()
+    data class CancelReminder(val text: String) : Cmd()
     data class Note(val text: String?) : Cmd()
     object ReadNotes : Cmd()
     object ClearNotes : Cmd()
@@ -57,6 +58,13 @@ data class Reply(
     val pending: Pending? = null
 )
 
+sealed class DeleteTarget(val description: String) {
+    object Notes : DeleteTarget("all your notes")
+    object Reminders : DeleteTarget("all your reminders")
+    object Notifications : DeleteTarget("all dismissible notifications")
+    data class Reminder(val id: Int, val text: String) : DeleteTarget("the reminder to $text")
+}
+
 sealed class Pending {
     val created = System.currentTimeMillis()
     fun expired() = System.currentTimeMillis() - created > 45_000
@@ -74,6 +82,9 @@ sealed class Pending {
     data class ReminderText(val at: Long) : Pending()
     class NoteText : Pending()
     class AgentConfirm : Pending()
+    data class DeleteConfirm(val target: DeleteTarget) : Pending()
+    data class CallConfirm(val name: String, val number: String, val video: Boolean? = null) : Pending()
+    data class ClickConfirm(val pkg: String, val label: String) : Pending()
     data class WaCallWho(val video: Boolean) : Pending()
     data class InAppBody(val app: String, val goal: String) : Pending()
     data class ContactPick(val action: String, val options: List<Pair<String, String>>, val body: String?) : Pending()

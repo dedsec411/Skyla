@@ -14,15 +14,17 @@ import com.skyla.assistant.voice.SkylaVoice
 
 class TestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!com.skyla.assistant.BuildConfig.DEBUG) return
         val text = intent.getStringExtra("text") ?: ""
         when (intent.action) {
+            "com.skyla.test.ARMOUR" -> com.skyla.assistant.core.Armour.test(context)
             "com.skyla.test.TEXT" -> {
-                SkylaLog.add("TEST", "typed: $text")
+                SkylaLog.add("TEST", "typed command")
                 SkylaService.send(context, SkylaService.ACTION_TEXT, text)
             }
             "com.skyla.test.PARSE" -> {
                 val c = CommandParser.clean(text)
-                SkylaLog.add("PARSE", "\"$text\" -> \"$c\" -> ${CommandParser.parse(c)}")
+                SkylaLog.add("PARSE", CommandParser.parse(c)?.javaClass?.simpleName ?: "no match")
             }
             "com.skyla.test.AUDIO" -> {
                 val path = intent.getStringExtra("path") ?: return
@@ -48,21 +50,20 @@ class TestReceiver : BroadcastReceiver() {
                     "end_pause_ms" -> Prefs.endPauseMs = value.toInt()
                     "listen_wait_sec" -> Prefs.listenWaitSec = value.toInt()
                     "ai_enabled" -> Prefs.aiEnabled = value.toBoolean()
-                    "confirm_messages" -> Prefs.confirmMessages = value.toBoolean()
                     "setup_done" -> Prefs.setupDone = value.toBoolean()
                     "user_name" -> Prefs.userName = value
                     "home_city" -> Prefs.homeCity = value
                 }
-                SkylaLog.add("TEST", "pref $key=$value")
+                SkylaLog.add("TEST", "preference updated")
                 SkylaService.send(context, SkylaService.ACTION_REFRESH)
             }
             "com.skyla.test.STATE" -> {
                 val st = SkylaState.status.value
                 SkylaLog.add(
                     "STATE",
-                    "mode=${st.mode} online=${st.online} heard=\"${st.heard}\" reply=\"${st.reply.take(80)}\" service=${SkylaService.running} " +
+                    "mode=${st.mode} online=${st.online} service=${SkylaService.running} " +
                         "apps=${AppIndex.all(context).size} speech=${Prefs.speechMode} wake=${Prefs.wakeEnabled} sens=${Prefs.wakeSensitivity} " +
-                        "pause=${Prefs.endPauseMs} wait=${Prefs.listenWaitSec} ai=${Prefs.aiEnabled && Prefs.aiKey.isNotBlank()} voice=${Prefs.voiceId} dry=${Actions.dryRun}"
+                        "pause=${Prefs.endPauseMs} wait=${Prefs.listenWaitSec} ai=${Prefs.aiEnabled && Prefs.hasKey(Prefs.aiBaseUrl)} voice=${Prefs.voiceId} dry=${Actions.dryRun}"
                 )
             }
         }

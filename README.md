@@ -1,3 +1,17 @@
+## What's new in 1.4.0 (build 12)
+
+- Owner Voice checks the wake word and spoken commands against a locally enrolled profile. Set it up in Settings under Admin.
+- The launcher has a brighter, larger core, a closer app ring and two lower rings. Tap the core for apps or hold it to speak. The keyboard is in the Library.
+- The offline recognizer loads models in parallel and accounts for silence already detected after a complete command.
+
+- The lock overlay requests launch on screen-off and retries when the system is still locked on screen-on. Its logs distinguish a request from focus. Samsung handles authentication.
+- Layer dots have larger touch targets and accessible names. New selections interrupt the previous layer animation.
+- Unlock the phone and repeat private commands. Skyla discards pending approvals when the screen turns off. Calls, messages, manual button clicks, and clearing notes, reminders or notifications require an explicit confirmation. A partial speech result cannot approve a request.
+- AI keys are encrypted with a device-bound Android Keystore key. Existing saved keys migrate on startup. Settings, notes, reminders and credentials share a preferences file excluded from cloud backup and device transfer. Plan to re-enter your keys on a new phone.
+- Screen sharing starts off for each AI endpoint. In-app AI tasks require separate consent, stop when consent is withdrawn or the device locks, and check the target screen before acting. Password detection and banking app filters are safeguards and can miss sensitive content.
+- Quick Settings automation requires a unique matching system control and a known current state. Otherwise Skyla opens the panel for you to check.
+- The [USB lab](lab/README.md) requires a debug build. The release APK excludes its test receiver.
+
 # Skyla — your phone's own AI assistant
 
 Skyla is a full Android assistant + launcher. Say **"Skyla"** and she answers in her own voice, runs your phone, and turns your home screen into a glowing HUD.
@@ -12,7 +26,7 @@ Built and tuned for Samsung Galaxy A05s / A17 (Android 13–16). Runs on 64-bit 
 
 ## What's new in 1.3.1
 
-- Skyla lock screen: her reactor screen (big clock, date, battery, the core) now covers your lock screen every time the phone wakes. Swipe up or tap UNLOCK, then your fingerprint, face or PIN opens the phone as usual. Unlocking with the fingerprint sensor straight away also works. Tap the core or say "Skyla" to talk from the lock screen, and tap the "new from…" line to unlock straight into your notifications. Samsung's own secure lock stays underneath, so the phone is exactly as safe as before. It stays out of the way during calls, and you can turn it off in Settings → Lock screen.
+- The optional Skyla lock overlay shows the time, date and battery. Swipe up or tap UNLOCK to use Android authentication. Notification details stay hidden. Tap the core or say “Skyla” for limited commands while locked.
 
 ## What's new in 1.3
 
@@ -22,10 +36,10 @@ Built and tuned for Samsung Galaxy A05s / A17 (Android 13–16). Runs on 64-bit 
 - Hold an app in the library or the orbit and pick "Move to <layer>" to change where it lives.
 - Big themed clock, date, live weather and a battery figure that updates the moment it changes.
 - The wake word is just "Skyla".
-- Conversation mode: say "Skyla" and keep going. If you pause, she says "Yes?". After each answer she keeps listening for the next thing, until you say "thanks", "that's all" or "bye", stay quiet, or leave for another app. Background chatter that isn't meant for her ends the conversation quietly instead of triggering a random search.
-- With the screen off, "Skyla" wakes the screen and her HUD shows over the lock screen. If a task needs the phone unlocked, she asks you to unlock it and then carries on. If you never unlocked, the screen goes back off when you're done.
+- Voice commands end after one completed task. Skyla can ask for missing details or confirmation, then returns to wake-word standby.
+- With screen-off listening enabled, you can ask for the time, date, battery level, network status, weather in a named city, calculations or flashlight. Using your saved city or phone location requires an unlock. Unlock and ask again for private actions. Skyla does not replay a queued command on unlock.
 - WhatsApp calls: "call Azan on WhatsApp" and "WhatsApp video call Azan" place a WhatsApp call, not a SIM call.
-- Inside-app tasks (needs the AI brain and the accessibility permission): "message Ali on Instagram saying hi", "on Facebook, search for…", "open Spotify and play my liked songs". Skyla reads the screen and taps through the app step by step, and always asks you before she sends, posts or calls. She never works inside banking or payment apps and stops at any password field.
+- In-app tasks like “on Facebook, search for…” require accessibility, online AI and screen-sharing consent. Check the target carefully when Skyla prompts you to confirm an action.
 
 ## What's new in 1.2 (tested on a Galaxy A05s, Android 15 / One UI 7)
 
@@ -40,14 +54,14 @@ Built and tuned for Samsung Galaxy A05s / A17 (Android 13–16). Runs on 64-bit 
 
 ## Testing it yourself over USB
 
-The `SkylaLab` test kit runs about 270 typed and spoken checks on a USB-connected phone in safe mode (no real calls, texts or alarms) and saves logs, screenshots and battery numbers. Turn on USB debugging, plug the phone in, and double-click `Run tests.bat`.
+The [USB lab](lab/README.md) includes a short lock-screen scenario, voice clips, an interactive checklist and a log analyzer. Test results stay local.
 
 ## What's new in 1.1
 
 - New offline speech engine (Kroko): no more lost first words, so "open the flashlight" and "set an alarm" are heard completely
 - Listening ends when you stop talking, not on a fixed timer: she waits up to 8 s for you to start, then answers 0.75 s after you stop (both adjustable in Settings › Listening)
 - Say it in one breath: "Hey Skyla open YouTube" works without pausing after her name
-- Works with the screen off and on the lock screen. Voice-only things (time, calls, texts, flashlight, music, weather, reminders) happen with the screen staying dark. If something needs the screen, she lights it up and asks for your fingerprint, face or PIN, then finishes it
+- The current lock-screen behavior is described above. Calls, texts and reminders require an unlocked phone.
 - Can be your phone's digital assistant: assist gesture, long-press Home, side key and lock screen
 - New home screen: your favourite apps orbit Skyla's core. Tap the core to open the app library, hold the core to talk
 - Faster: common replies are pre-rendered, actions happen before she speaks
@@ -57,26 +71,16 @@ The `SkylaLab` test kit runs about 270 typed and spoken checks on a USB-connecte
 
 ## 1. Install the APK
 
-1. Copy `Skyla-1.0.apk` to the phone (or download it there) and tap it.
-2. If asked, allow **Install unknown apps** for My Files / Chrome.
-3. Play Protect may say it doesn't recognise the app (it isn't from the Play Store). Tap **More details → Install anyway**.
+Install a build you made or one signed by a trusted source. If Android warns about the APK, stop and check its origin and signing certificate. Keep Play Protect enabled.
 
 ## 2. Setup (the first screen)
 
 Tap each card. Required ones: Microphone, Notifications, Battery: Unrestricted.
 
-If Play Protect blocks the install ("can access sensitive information"), install from your PC over USB (Android Studio Run, or `adb install Skyla-1.1.apk`) with Auto Blocker turned off, or temporarily turn off Play Protect scanning.
+**Skyla Control (Accessibility)** can read visible text, press buttons, type, scroll, take screenshots and change settings on your behalf. Grant it only if you use these features and trust the installed build. Notification access is a separate permission that lets Skyla read your notifications.
 
-**Skyla Control (Accessibility)** is her superpower: opening apps from anywhere, flipping Wi‑Fi / Bluetooth / data / hotspot, tapping buttons, scrolling, typing, reading the screen, screenshots, locking, auto‑sending WhatsApps.
+For optional features, review the corresponding setup card before granting access.
 
-Samsung blocks accessibility for apps installed from an APK, so do this first:
-
-1. Settings → Apps → **Skyla** → **⋮** (top right) → **Allow restricted settings**
-2. Settings → Accessibility → Installed apps → **Skyla Control** → On
-
-Do the same if **Notification access** is greyed out.
-
-Then:
 - **Display over other apps** → On
 - **Make Skyla your Home screen** → pick Skyla → Always
 - **Make Skyla your digital assistant** → Digital assistant app → Skyla
@@ -85,14 +89,30 @@ Then:
 
 Samsung extra: Settings → Battery → Background usage limits → make sure Skyla is **not** in Sleeping / Deep sleeping apps.
 
-## 3. Turn on the AI brain (optional, free)
+## 3. Turn on the AI brain (optional)
 
-Skyla Settings (gear icon) → **Online Brain** → **Gemini (free)** → **Get free key** → copy the key from Google AI Studio → paste it → **Test brain**.
-Groq and OpenRouter work too. Gemini's free tier often hits its limit (it answers "too many requests"), which pauses the in-app tasks. A free Groq key (console.groq.com) gives much more room. Without a key she still runs the phone, does maths, weather and Wikipedia answers.
+Choose a provider in Settings → Online Brain. For a custom provider, enter its HTTPS base URL first. Paste a key, tap **Save key**, then **Test brain**. Use **Remove key** to forget it on this device. Each endpoint has its own key and rate limit.
+
+Online answers send your request, recent AI conversation, time and battery level to the provider. **Share screen text for in-app tasks** separately allows sending app details, the task, previous steps and visible text, which can include private messages. Turning it off stops further screen requests. Data already sent cannot be recalled.
+
+The built-in speech engine runs locally. Google speech recognition can send audio off device. Weather, web search and Wikipedia can use the network even with AI disabled.
 
 ## 4. Talking to Skyla
 
-Say **"Skyla"** and keep talking, no need to wait for the beep. She stays in the conversation until you say "thanks" or "that's all". Or hold the glowing core, tap the mic button, use the assist gesture, the Quick Settings tile, the Talk button in her notification, or tap the keyboard button to type.
+Say **“Skyla”** followed by your command, or hold the glowing core to talk. Hold it again to cancel. The assist gesture, Quick Settings tile and notification Talk button also start a command. To type instead, tap the core and select the keyboard in the Library.
+
+Skyla listens again when she asks for details or confirmation. Otherwise, say “Skyla” again for the next task. Short commands use a shorter silence window. Dictation, incomplete requests and confirmations keep a longer pause. The start timeout controls how long you can wait before speaking.
+
+### Set up Owner Voice
+
+1. Set a secure Android screen lock and enable microphone access in Skyla Setup.
+2. Open **Settings → Admin · Owner Voice → Set up my voice** and confirm your device credentials.
+3. In a quiet room, tap Record for each of the six prompts. Speak naturally, at your usual distance. The practice commands do not execute.
+4. Tap **Save profile**. Try “Skyla, what time is it?” and check with someone else in the room. Re-record if needed. Replacing or removing the profile requires device authentication.
+
+Before enrollment, the wake word works for any speaker. With a profile, the local engine verifies wake audio, command segments and spoken confirmations. Google recognition is suspended because it captures its own audio. Online answers are still controlled separately. The profile is encrypted with Android Keystore and excluded from backup. Skyla does not save enrollment recordings.
+
+Voice matching can miss your voice or accept a similar voice or recording. Simultaneous speakers can still interfere. Keep the system lock and private-action confirmations enabled. Removing the profile restores your prior speech recognition choice.
 
 On the home screen: **tap the core** to open the app library, **hold the core** to talk, **drag around the core** to spin the front orbit, **tap a grey icon or a lower plate** to switch layers, and **hold any app** to move it to another layer.
 
@@ -140,7 +160,11 @@ For the full makeover, install Samsung's **Theme Park** (Galaxy Store) and set t
 3. Phone: Settings → About phone → Software information → tap **Build number** 7 times → Developer options → **USB debugging** On.
 4. Plug the phone in, pick it at the top, press **Run ▶**.
 
-All models and native libraries are already inside the project, so it builds without any extra downloads. The signing key `app/skyla-release.jks` (password `skyla2026`) is included, so APKs you build install as updates over the one you already have. **Build → Generate APKs** makes a new APK.
+Keep the release keystore and its passwords private. Without the original signing configuration, release APKs are unsigned. An in-place update needs the installed app's signing key.
+
+Use the existing root `keystore.properties` (relative store paths resolve from `app`), or set `skylaSigningProperties` in your user Gradle properties to the absolute path of a private properties file. In that file, `storeFile` can be absolute or relative to the properties file. The remaining fields are `storePassword`, `keyAlias` and `keyPassword`. Use forward slashes in Windows paths.
+
+For a separate debug installation with independent data, run `gradlew.bat :app:assembleDebug -PskylaSeparateTest=true`. This uses the debug key and package `com.skyla.assistant.testlab`. Leave the installed assistant in place. The USB lab scripts target the original package unless configured otherwise.
 
 ### Where things live
 
@@ -163,12 +187,14 @@ To change her personality lines edit `brain/Persona.kt`. To add commands, add a 
 
 ## 7. Good to know
 
-- Something not working? Open Settings › Activity log, tap Copy log and send it over. It shows what she heard and what she did.
+- Settings → Activity log shows command types, timings and errors. Review the log before copying or sharing it.
 - The green microphone dot stays on while the wake word is active. That's Android showing the mic is in use, and it's expected.
 - Offline speech recognition understands English. Names and accents are recognised much better online (Auto mode switches to Google when connected).
 - Android still asks for one tap for a few things no app may do silently: installing apps, payment screens, and toggles when Skyla Control is off.
-- Wake word listening uses some battery. "Stop listening" pauses it, and you can still tap the core.
+- Wake word listening uses some battery. "Stop listening" pauses it, and you can still hold the core.
 
 ## Credits
+
+Owner Voice uses [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker) for English VoxCeleb at 16 kHz, exported by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). The bundled asset is the unmodified `3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx` renamed to `models/speaker.onnx`. Its SHA-256 is `98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5`.
 
 Offline speech: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) with Piper voices, a k2 zipformer wake-word model, the Kroko ASR community model by Banafo (CC-BY-SA) and Silero VAD (MIT). Fonts: Orbitron and Rajdhani (SIL Open Font License). Weather: Open-Meteo. Knowledge: Wikipedia, DuckDuckGo.

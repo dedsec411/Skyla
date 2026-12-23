@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skyla.assistant.access.SkylaAccessibilityService
-import com.skyla.assistant.access.SkylaNotificationListener
 import com.skyla.assistant.actions.Actions
 import com.skyla.assistant.core.Mode
 import com.skyla.assistant.core.SkylaLog
@@ -65,48 +64,17 @@ import java.util.Date
 import java.util.Locale
 
 object UnlockGate {
-    private val pending = mutableListOf<Pair<Long, Intent>>()
-    @Volatile var queuedThisTurn = false
-
     fun needsUnlock(ctx: Context): Boolean {
-        val km = ctx.getSystemService(KeyguardManager::class.java)
-        val pm = ctx.getSystemService(PowerManager::class.java)
-        return (km?.isKeyguardLocked == true) || (pm?.isInteractive == false)
-    }
-
-    fun queue(ctx: Context, intent: Intent) {
-        synchronized(pending) {
-            val now = System.currentTimeMillis()
-            pending.removeAll { now - it.first > 90_000 }
-            pending.add(now to intent)
-        }
-        queuedThisTurn = true
-        SkylaLog.add("LOCK", "phone locked, asking to unlock for ${intent.action ?: intent.component?.className}")
-        LockHud.wakeScreen(ctx)
-        val i = Intent(ctx, UnlockActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-        Actions.launchDirect(ctx, i)
-    }
-
-    fun drain(): List<Intent> = synchronized(pending) {
-        val now = System.currentTimeMillis()
-        val out = pending.filter { now - it.first < 90_000 }.map { it.second }
-        pending.clear()
-        out
-    }
-
-    fun clear() = synchronized(pending) { pending.clear() }
-
-    fun hasPending(): Boolean = synchronized(pending) {
-        val now = System.currentTimeMillis()
-        pending.any { now - it.first < 90_000 }
+        val km = ctx.getSystemService(KeyguardManager::class.java) ?: return true
+        val pm = ctx.getSystemService(PowerManager::class.java) ?: return true
+        return km.isDeviceLocked || km.isKeyguardLocked || !pm.isInteractive
     }
 }
 
 object LockHud {
     @Volatile var current: java.lang.ref.WeakReference<UnlockActivity>? = null
 
-    fun isLockScreenUp(): Boolean = current?.get()?.let { !it.isFinishing && it.lockMode } == true
+    fun isLockScreenUp(): Boolean = current?.get()?.let { !it.isFinishing && it.lockMode && it.hasWindowFocus() } == true
 
     @Suppress("DEPRECATION")
     fun wakeScreen(ctx: Context) {
@@ -135,8 +103,8 @@ object LockHud {
         val i = Intent(ctx, UnlockActivity::class.java)
             .putExtra("lock", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        SkylaLog.add("LOCK", "lock screen ready")
-        Actions.launchDirect(ctx, i)
+        val launched = Actions.launchDirect(ctx, i)
+        SkylaLog.add("LOCK", if (launched) "lock launch requested" else "lock launch rejected")
     }
 
     fun close() {
@@ -166,8 +134,7 @@ object LockHud {
 }
 
 class UnlockActivity : ComponentActivity() {
-    private var asked = false
-    private var unlockRequest = false
+
     private var openShadeAfter = false
     private val hudState = mutableStateOf(false)
     private val lockState = mutableStateOf(false)
@@ -186,7 +153,7 @@ class UnlockActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         hud = intent?.getBooleanExtra("hud", false) == true
         lockMode = intent?.getBooleanExtra("lock", false) == true
-        unlockRequest = !hud && !lockMode
+        if (!hud && !lockMode) { finish(); return }
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(!lockMode)
@@ -239,17 +206,7 @@ class UnlockActivity : ComponentActivity() {
                         }
                     }
                 }
-                val notes = remember { mutableStateOf(emptyList<String>()) }
-                LaunchedEffect(locked) {
-                    while (locked) {
-                        notes.value = try {
-                            SkylaNotificationListener.instance?.recent(12)?.map { it.app } ?: emptyList()
-                        } catch (_: Throwable) {
-                            emptyList()
-                        }
-                        kotlinx.coroutines.delay(4000)
-                    }
-                }
+
                 val swipe = remember { mutableStateOf(0f) }
                 Box(
                     Modifier
@@ -315,26 +272,16 @@ class UnlockActivity : ComponentActivity() {
                             color = if (showHud || locked) Sky.Ice else Sky.Copper, letterSpacing = 3.sp
                         )
                         Spacer(Modifier.height(10.dp))
-                        val noteList = notes.value
                         val line = when {
-                            showHud -> if (status.mode == Mode.LISTENING) status.heard.ifBlank { "Go ahead, I'm listening…" } else status.reply.ifBlank { status.heard }
-                            locked && noteList.isNotEmpty() -> {
-                                val apps = noteList.distinct()
-                                val names = if (apps.size <= 2) apps.joinToString(" and ") else apps.take(2).joinToString(", ") + " and ${apps.size - 2} more"
-                                "${noteList.size} new from $names"
-                            }
-                            locked -> "Say “Skyla” or tap the core"
-                            else -> status.reply.ifBlank { "Use your fingerprint, face or PIN and I'll finish it." }
+                            showHud && status.mode == Mode.LISTENING -> "Go ahead, I'm listening…"
+                            showHud -> "Unlock for private requests"
+                            else -> "Tap here to unlock for notifications"
                         }
                         Text(
                             line,
                             fontFamily = Sky.Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = Sky.Text, textAlign = TextAlign.Center,
                             maxLines = 4,
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                enabled = locked && !showHud && noteList.isNotEmpty()
-                            ) { requestUnlock(true) }
+                            modifier = Modifier.clickable(enabled = locked && !showHud) { requestUnlock(true) }
                         )
                         Spacer(Modifier.height(30.dp))
                         Box(
@@ -346,13 +293,12 @@ class UnlockActivity : ComponentActivity() {
                                         locked && showHud -> SkylaService.send(this@UnlockActivity, SkylaService.ACTION_CANCEL)
                                         locked -> requestUnlock(false)
                                         else -> {
-                                            UnlockGate.clear()
                                             SkylaService.send(this@UnlockActivity, SkylaService.ACTION_CANCEL)
                                             finish()
                                         }
                                     }
                                 }
-                                .padding(horizontal = 22.dp, vertical = 12.dp)
+                                .padding(horizontal = 32.dp, vertical = 18.dp)
                         ) {
                             Text(
                                 when {
@@ -382,6 +328,7 @@ class UnlockActivity : ComponentActivity() {
     }
 
     private fun requestUnlock(openShade: Boolean) {
+        SkylaLog.add("LOCK", "unlock requested")
         openShadeAfter = openShade
         val km = getSystemService(KeyguardManager::class.java)
         if (km != null && km.isKeyguardLocked && Build.VERSION.SDK_INT >= 26) {
@@ -391,11 +338,14 @@ class UnlockActivity : ComponentActivity() {
                 }
 
                 override fun onDismissCancelled() {
+                    openShadeAfter = false
                     SkylaLog.add("LOCK", "unlock cancelled")
                 }
 
                 override fun onDismissError() {
-                    SkylaLog.add("LOCK", "unlock error")
+                    SkylaLog.add("LOCK", "unlock error, returning to system lock")
+                    openShadeAfter = false
+                    finish()
                 }
             })
         } else {
@@ -403,10 +353,15 @@ class UnlockActivity : ComponentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && lockMode) SkylaLog.add("LOCK", "lock screen focused")
+    }
+
     override fun onResume() {
         super.onResume()
         if (hud) return
-        if (lockMode && !unlockRequest) {
+        if (lockMode) {
             val km = getSystemService(KeyguardManager::class.java)
             if (km != null && !km.isKeyguardLocked && getSystemService(PowerManager::class.java)?.isInteractive == true) {
                 Handler(Looper.getMainLooper()).postDelayed({
@@ -418,41 +373,11 @@ class UnlockActivity : ComponentActivity() {
             }
             return
         }
-        if (asked) return
-        asked = true
-        val km = getSystemService(KeyguardManager::class.java)
-        if (km != null && km.isKeyguardLocked && Build.VERSION.SDK_INT >= 26) {
-            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() {
-                    proceed()
-                }
 
-                override fun onDismissCancelled() {
-                    SkylaLog.add("LOCK", "unlock cancelled")
-                    asked = false
-                    if (lockMode) unlockRequest = false
-                }
-
-                override fun onDismissError() {
-                    SkylaLog.add("LOCK", "unlock error")
-                    if (lockMode) unlockRequest = false else finish()
-                }
-            })
-        } else {
-            proceed()
-        }
     }
 
     private fun proceed() {
-        val list = UnlockGate.drain()
-        SkylaLog.add("LOCK", "unlocked, running ${list.size} action(s)")
-        for (i in list) {
-            try {
-                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (t: Throwable) {
-                SkylaLog.error("LOCK", t)
-            }
-        }
+
         val shade = openShadeAfter
         openShadeAfter = false
         if (LockHud.current?.get() === this) LockHud.current = null
@@ -470,6 +395,7 @@ class UnlockActivity : ComponentActivity() {
         setIntent(intent)
         when {
             intent.getBooleanExtra("lock", false) -> {
+                if (hud) return
                 lockMode = true
                 if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(false)
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -479,11 +405,7 @@ class UnlockActivity : ComponentActivity() {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(true)
             }
-            else -> {
-                unlockRequest = true
-                asked = false
-                if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(true)
-            }
+            else -> finish()
         }
     }
 

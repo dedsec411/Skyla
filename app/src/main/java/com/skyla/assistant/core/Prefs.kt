@@ -8,6 +8,10 @@ object Prefs {
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("skyla", Context.MODE_PRIVATE)
+        val originalEndpoint = aiBaseUrl
+        kotlin.concurrent.thread(name = "skyla-key-migration") {
+            ProviderKeys.migrate(sp, originalEndpoint)
+        }
         if (sp.getInt("prefs_version", 1) < 2) {
             sp.edit()
                 .putString("speech_mode", "offline")
@@ -28,6 +32,25 @@ object Prefs {
     var setupDone: Boolean
         get() = bool("setup_done", false)
         set(v) = putBool("setup_done", v)
+
+    // This preferences file is excluded from cloud backups and device transfer.
+    val ownerVoiceEnabled: Boolean get() = sp.contains("voice_profile_v1")
+    internal val sealedVoice: String? get() = sp.getString("voice_profile_v1", null)
+    internal val sealedBluetoothVoice: String? get() = sp.getString("voice_bluetooth_v1", null)
+    internal val bluetoothVoiceEnabled: Boolean get() = ownerVoiceEnabled && sp.contains("voice_bluetooth_v1")
+
+    @Synchronized internal fun storeVoice(value: String?, bluetooth: Boolean = false): Boolean {
+        if (bluetooth && !ownerVoiceEnabled) return false
+        val old = sealedVoice
+        val oldBluetooth = sealedBluetoothVoice
+        val edit = sp.edit()
+        // Replacing or removing the primary owner invalidates the companion profile.
+        if (bluetooth) edit.putString("voice_bluetooth_v1", value)
+        else edit.putString("voice_profile_v1", value).remove("voice_bluetooth_v1")
+        if (edit.commit()) return true
+        sp.edit().putString("voice_profile_v1", old).putString("voice_bluetooth_v1", oldBluetooth).apply()
+        return false
+    }
 
     var wakeEnabled: Boolean
         get() = bool("wake_enabled", true)
@@ -69,9 +92,22 @@ object Prefs {
         get() = str("ai_model", "gemini-flash-latest")
         set(v) = putStr("ai_model", v.trim())
 
-    var aiKey: String
-        get() = str("ai_key", "")
-        set(v) = putStr("ai_key", v.trim())
+    val aiKey: String get() = keyFor(aiBaseUrl)
+
+    fun keyFor(baseUrl: String): String =
+        if (ProviderEndpoint.valid(baseUrl)) ProviderKeys.read(sp, baseUrl) else ""
+
+    fun hasKey(baseUrl: String): Boolean = ProviderKeys.has(sp, baseUrl)
+    fun saveKey(baseUrl: String, key: String): Boolean =
+        (key.isBlank() || ProviderEndpoint.valid(baseUrl)) && ProviderKeys.save(sp, baseUrl, key)
+
+    var shareScreen: Boolean
+        get() = bool("share_screen@$aiBaseUrl", false)
+        set(v) = putBool("share_screen@$aiBaseUrl", v)
+
+    fun canShareScreen(endpoint: String) = ProviderEndpoint.mayShareScreen(
+        endpoint, aiBaseUrl, aiEnabled, bool("share_screen@$endpoint", false)
+    )
 
     var aiEnabled: Boolean
         get() = bool("ai_enabled", true)
@@ -100,10 +136,6 @@ object Prefs {
     var haptics: Boolean
         get() = bool("haptics", true)
         set(v) = putBool("haptics", v)
-
-    var confirmMessages: Boolean
-        get() = bool("confirm_messages", true)
-        set(v) = putBool("confirm_messages", v)
 
     var dockApps: List<String>
         get() = str("dock_apps", "").split("|").filter { it.isNotBlank() }
