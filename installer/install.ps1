@@ -25,7 +25,7 @@ $java = "$jhome/bin/java.exe"
 $keytool = "$jhome/bin/keytool.exe"
 
 $free = (Get-Item -LiteralPath $here).PSDrive.Free
-if ($free -and $free -lt 700MB) { Stop-Here 'This drive needs about 700 MB free. Move this folder to a drive with space (E:) and run it again. Nothing was changed.' }
+if ($free -and $free -lt 1200MB) { Stop-Here 'This drive needs about 1.2 GB free. Move this folder to a drive with space (E:) and run it again. Nothing was changed.' }
 
 Say '1/6 Putting the app file together'
 $raw = Join-Path $work 'skyla-unsigned.apk'
