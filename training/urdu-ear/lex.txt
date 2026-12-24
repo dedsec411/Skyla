@@ -1,0 +1,294 @@
+ko को کو
+ka का کا
+ki की کی
+ke के کے
+se से سے
+par पर پر
+pe पे پہ
+mein में میں
+hai है ہے
+hain हैं ہیں
+hoon हूँ ہوں
+ho हो ہو
+hua हुआ ہوا
+hoga होगा ہوگا
+kya क्या کیا
+kab कब کب
+kahan कहाँ کہاں
+kaun कौन کون
+kaisa कैसा کیسا
+kaise कैसे کیسے
+kitne कितने کتنے
+kitni कितनी کتنی
+kaunsi कौनसी کونسی
+karo करो کرو
+kar कर کر
+karna करना کرنا
+karni करनी کرنی
+do दो دو
+de दे دے
+dena देना دینا
+deni देनी دینی
+lo लो لو
+le ले لے
+lena लेना لینا
+leni लेनी لینی
+lagao लगाओ لگاؤ
+laga लगा لگا
+jalao जलाओ جلاؤ
+jala जला جلا
+bujhao बुझाओ بجھاؤ
+bujha बुझा بجھا
+band बंद بند
+kholo खोलो کھولو
+khol खोल کھول
+chalao चलाओ چلاؤ
+chala चला چلا
+batao बताओ بتاؤ
+bata बता بتا
+bhejo भेजो بھیجو
+bhej भेज بھیج
+bhejna भेजना بھیجنا
+bhejni भेजनी بھیجنی
+parho पढ़ो پڑھو
+parh पढ़ پڑھ
+sunao सुनाओ سناؤ
+suna सुना سنا
+dikhao दिखाओ دکھاؤ
+barhao बढ़ाओ بڑھاؤ
+barha बढ़ा بڑھا
+kam कम کم
+kaam काम کام
+zyada ज़्यादा زیادہ
+tez तेज़ تیز
+ahista आहिस्ता آہستہ
+thori थोड़ी تھوڑی
+awaz आवाज़ آواز
+roshni रोशनी روشنی
+gana गाना گانا
+gaane गाने گانے
+agla अगला اگلا
+agli अगली اگلی
+pichla पिछला پچھلا
+dobara दोबारा دوبارہ
+roko रोको روکو
+baje बजे بجے
+subah सुबह صبح
+dopehar दोपहर دوپہر
+shaam शाम شام
+raat रात رات
+aaj आज آج
+kal कल کل
+abhi अभी ابھی
+parson परसों پرسوں
+tareekh तारीख़ تاریخ
+din दिन دن
+waqt वक़्त وقت
+mausam मौसम موسم
+barish बारिश بارش
+yaad याद یاد
+dilana दिलाना دلانا
+dila दिला دلا
+utha उठा اٹھا
+jaga जगा جگا
+sarhe साढ़े ساڑھے
+sawa सवा سوا
+paune पौने پونے
+ghante घंटे گھنٹے
+ghanta घंटा گھنٹہ
+meri मेरी میری
+mera मेरा میرا
+mere मेरे میرے
+mujhe मुझे مجھے
+main मैं میں
+hum हम ہم
+tum तुम تم
+aap आप آپ
+wo वो وہ
+yeh ये یہ
+usko उसको اسکو
+bhai भाई بھائی
+yaar यार یار
+zara ज़रा ذرا
+jaldi जल्दी جلدی
+haan हाँ ہاں
+nahi नहीं نہیں
+acha अच्छा اچھا
+theek ठीक ٹھیک
+bas बस بس
+bohat बहुत بہت
+shukriya शुक्रिया شکریہ
+aur और اور
+ya या یا
+phir फिर پھر
+bhi भी بھی
+na ना نا
+rasta रास्ता راستہ
+ghar घर گھر
+jana जाना جانا
+jao जाओ جاؤ
+wapis वापस واپس
+peeche पीछे پیچھے
+tasveer तस्वीर تصویر
+khencho खींचो کھینچو
+milao मिलाओ ملاؤ
+baat बात بات
+jawab जवाब جواب
+likho लिखो لکھو
+likh लिख لکھ
+kharcha ख़र्चा خرچہ
+rupay रुपये روپے
+masjid मस्जिद مسجد
+baare बारे بارے
+ajao आजाओ آجاؤ
+aa आ آ
+raha रहा رہا
+rahi रही رہی
+rahe रहे رہے
+gaya गया گیا
+gayi गई گئی
+gaye गए گئے
+gayi_ गई گئی
+bachi बची بچی
+reh रह رہ
+der देर دیر
+pohanch पहुँच پہنچ
+raaste रास्ते راستے
+khana खाना کھانا
+kha खा کھا
+liya लिया لیا
+doodh दूध دودھ
+chai चाय چائے
+pani पानी پانی
+ata आटा آٹا
+dawai दवाई دوائی
+fees फ़ीस فیس
+jama जमा جمع
+bill बिल بل
+bijli बिजली بجلی
+karani करानी کرانی
+chup चुप چپ
+kuch कुछ کچھ
+suno सुनो سنو
+sab सब سب
+naya नया نیا
+nayi नई نئی
+kiske किसके کس کے
+wala वाला والا
+hatao हटाओ ہٹاؤ
+hata हटा ہٹا
+normal नॉर्मल نارمل normal
+torch टॉर्च ٹارچ torch
+light लाइट لائٹ light
+flashlight फ़्लैशलाइट فلیش لائٹ flashlight
+on ऑन آن on
+off ऑफ़ آف off
+call कॉल کال call
+phone फ़ोन فون phone
+video वीडियो ویڈیو video
+message मैसेज میسج message
+messages मैसेजेस میسجز messages
+sms एसएमएस ایس ایم ایس sms
+whatsapp व्हाट्सएप واٹس ایپ whatsapp
+instagram इंस्टाग्राम انسٹاگرام instagram
+facebook फ़ेसबुक فیس بک facebook
+youtube यूट्यूब یوٹیوب youtube
+snapchat स्नैपचैट سنیپ چیٹ snapchat
+tiktok टिकटॉक ٹک ٹاک tiktok
+telegram टेलीग्राम ٹیلی گرام telegram
+messenger मैसेंजर میسنجر messenger
+chrome क्रोम کروم chrome
+gmail जीमेल جی میل gmail
+maps मैप्स میپس maps
+camera कैमरा کیمرا camera
+gallery गैलरी گیلری gallery
+calculator कैलकुलेटर کیلکولیٹر calculator
+settings सेटिंग्स سیٹنگز settings
+spotify स्पॉटिफ़ाई سپاٹیفائی spotify
+daraz दराज़ دراز daraz
+easypaisa ईज़ीपैसा ایزی پیسہ easypaisa
+jazzcash जैज़कैश جیز کیش jazzcash
+capcut कैपकट کیپ کٹ capcut
+pubg पबजी پب جی pubg
+netflix नेटफ़्लिक्स نیٹ فلکس netflix
+calendar कैलेंडर کیلنڈر calendar
+clock क्लॉक کلاک clock
+contacts कॉन्टैक्ट्स کانٹیکٹس contacts
+notes नोट्स نوٹس notes
+playstore प्लेस्टोर پلے سٹور playstore
+linkedin लिंक्डइन لنکڈ ان linkedin
+github गिटहब گٹ ہب github
+discord डिस्कॉर्ड ڈسکارڈ discord
+wifi वाईफ़ाई وائی فائی wifi
+bluetooth ब्लूटूथ بلوٹوتھ bluetooth
+hotspot हॉटस्पॉट ہاٹ سپاٹ hotspot
+data डेटा ڈیٹا data
+mobile मोबाइल موبائل mobile
+internet इंटरनेट انٹرنیٹ internet
+alarm अलार्म الارم alarm
+timer टाइमर ٹائمر timer
+time टाइम ٹائم time
+date डेट ڈیٹ date
+minute मिनट منٹ minute
+second सेकंड سیکنڈ second
+battery बैटरी بیٹری battery
+charging चार्जिंग چارجنگ charging
+volume वॉल्यूम والیوم volume
+music म्यूज़िक میوزک music
+song सॉन्ग سانگ song
+brightness ब्राइटनेस برائٹنیس brightness
+screen स्क्रीन سکرین screen
+screenshot स्क्रीनशॉट سکرین شاٹ screenshot
+lock लॉक لاک lock
+silent साइलेंट سائلنٹ silent
+vibrate वाइब्रेट وائبریٹ vibrate
+notification नोटिफ़िकेशन نوٹیفکیشن notification
+notifications नोटिफ़िकेशन्स نوٹیفکیشنز notifications
+photo फ़ोटो فوٹو photo
+selfie सेल्फ़ी سیلفی selfie
+email ईमेल ای میل email
+reminder रिमाइंडर ریمائنڈر reminder
+note नोट نوٹ note
+reply रिप्लाई ریپلائی reply
+cancel कैंसल کینسل cancel
+class क्लास کلاس class
+quiz क्विज़ کوئز quiz
+assignment असाइनमेंट اسائنمنٹ assignment
+exam एग्ज़ाम ایگزام exam
+paper पेपर پیپر paper
+project प्रोजेक्ट پروجیکٹ project
+university यूनिवर्सिटी یونیورسٹی university
+hospital हॉस्पिटल ہاسپٹل hospital
+airport एयरपोर्ट ایئرپورٹ airport
+pharmacy फ़ार्मेसी فارمیسی pharmacy
+bank बैंक بینک bank
+gym जिम جم gym
+petrol पेट्रोल پیٹرول petrol
+meeting मीटिंग میٹنگ meeting
+office ऑफ़िस آفس office
+late लेट لیٹ late
+busy बिज़ी بزی busy
+sorry सॉरी سوری sorry
+ok ओके اوکے ok
+please प्लीज़ پلیز please
+ride राइड رائڈ ride
+book बुक بک book
+good गुड گڈ good
+morning मॉर्निंग مارننگ morning
+night नाइट نائٹ night
+sir सर سر sir
+file फ़ाइल فائل file
+number नंबर نمبر number
+karachi कराची کراچی
+lahore लाहौर لاہور
+islamabad इस्लामाबाद اسلام آباد
+peshawar पेशावर پشاور
+multan मुल्तान ملتان
+quetta क्वेटा کوئٹہ
+faisalabad फ़ैसलाबाद فیصل آباد
+rawalpindi रावलपिंडी راولپنڈی
+mardan मरदान مردان
+swat स्वात سوات
+abbottabad एबटाबाद ایبٹ آباد
+dubai दुबई دبئی
+london लंदन لندن

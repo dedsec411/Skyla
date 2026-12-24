@@ -304,7 +304,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 var askCall by remember { mutableStateOf(Prefs.confirmCalls) }
                 ToggleRow("Keep talking", "After each answer I keep listening until you say thanks, go quiet or open an app.", talk) { talk = it; Prefs.keepTalking = it }
                 var urdu by remember { mutableStateOf(Prefs.romanUrdu) }
-                ToggleRow("Roman Urdu commands", "Say things like \"ammi ko call karo\", \"torch on karo\" or \"whatsapp kholo\". I still answer in English.", urdu) { urdu = it; Prefs.romanUrdu = it }
+                ToggleRow("Roman Urdu commands", "Skyla has a second ear trained for Urdu. Say things like \"ammi ko call karo\", \"torch on karo\" or \"whatsapp kholo\". I still answer in English.", urdu) { urdu = it; Prefs.romanUrdu = it }
                 ToggleRow("Ask before calling", "Off: I call straight away when I'm sure of the name. I always check when I'm not.", askCall) { askCall = it; Prefs.confirmCalls = it }
             }
 
@@ -336,6 +336,12 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             Section("NAMES") {
                 NameTrainer()
+            }
+
+            Section("TEACH MY VOICE") {
+                Text("Read 60 short Roman Urdu commands so my Urdu ear can be trained on how you talk. About five minutes.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
+                Spacer(Modifier.height(8.dp))
+                SkyButton("Start recording") { ctx.startActivity(Intent(ctx, VoiceLabActivity::class.java)) }
             }
 
             Section("LISTENING") {

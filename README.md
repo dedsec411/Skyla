@@ -1,3 +1,14 @@
+## What's new in 2.0.0 (build 18)
+
+- A second ear for Urdu, offline. It is AI4Bharat's IndicConformer (120M parameters), trained further on Skyla's Roman Urdu commands and on real Pakistani speakers from Mozilla Common Voice. The English ear still handles English. The Urdu ear reads every command too, and Skyla keeps whichever transcript fits.
+- On 680 clips from four synthetic voices kept out of training, whole sentences right went from 64 to 89 percent and word errors from 12 to 3 percent. On 260 clips from real Pakistani speakers kept out of training, near-perfect sentences went from 76 to 82 percent.
+- Those transcripts run through Skyla's command matching: 84 percent ran the right command straight away, 10 percent after "Did you mean", and about 1 percent ran the wrong one without asking. None of this was measured on a phone.
+- Names and cities with a lost or wrong first letter are now matched, and she asks before acting on them.
+- Teach my voice: Settings, Teach my voice shows 60 short commands and records them hands-free. Recordings stay on the phone until you save the zip yourself.
+- The APK is about 137 MB bigger. The ear loads only when enough memory is free and turns itself off if the phone is too slow for it. Settings, Conversation, Roman Urdu commands turns it off by hand.
+- The model is stored as `ear/model.part00` to `part02` because of GitHub's file size limit. The build joins them.
+- `training/urdu-ear/` holds the training scripts.
+
 ## What's new in 1.9.0 (build 17)
 
 - Classes and deadlines: type or say "DAA Monday 9 to 10:30 C-12" or "I have a CN quiz tomorrow at 10". Ask "what's my next class" or "what's due". Reminders come before class, the evening before a deadline and again close to it.
@@ -229,12 +240,14 @@ To change her personality lines edit `brain/Persona.kt`. To add commands, add a 
 
 - Settings → Activity log shows command types, timings and errors. Review the log before copying or sharing it.
 - The green microphone dot stays on while the wake word is active. That's Android showing the mic is in use, and it's expected.
-- Offline speech recognition understands English. Names and accents are recognised much better online (Auto mode switches to Google when connected).
+- Offline speech recognition understands English and Roman Urdu commands. Names and accents are recognised much better online (Auto mode switches to Google when connected).
 - Android still asks for one tap for a few things no app may do silently: installing apps, payment screens, and toggles when Skyla Control is off.
 - Wake word listening uses some battery. "Stop listening" pauses it, and you can still hold the core.
 
 ## Credits
 
 Owner Voice uses [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker) for English VoxCeleb at 16 kHz, exported by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). The bundled asset is the unmodified `3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx` renamed to `models/speaker.onnx`. Its SHA-256 is `98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5`.
+
+Urdu ear: [IndicConformer](https://github.com/AI4Bharat/IndicConformerASR) by AI4Bharat (MIT), fine-tuned here on synthetic speech from Piper, Kokoro (Apache 2.0) and Meta MMS voices (MMS is CC BY-NC 4.0, so treat this model as non-commercial), on Hindi sentences from MASSIVE by Amazon (CC BY 4.0) and on Urdu clips from Mozilla Common Voice 22 (CC0).
 
 Offline speech: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) with Piper voices, a k2 zipformer wake-word model, the Kroko ASR community model by Banafo (CC-BY-SA) and Silero VAD (MIT). Fonts: Orbitron and Rajdhani (SIL Open Font License). Weather: Open-Meteo. Knowledge: Wikipedia, DuckDuckGo.

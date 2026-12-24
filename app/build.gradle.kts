@@ -1,5 +1,22 @@
 import java.util.Properties
 
+abstract class JoinEar : DefaultTask() {
+    @get:InputFiles
+    abstract val parts: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun join() {
+        val target = outputDir.get().file("models/urdu/model.onnx").asFile
+        target.parentFile.mkdirs()
+        target.outputStream().use { out ->
+            parts.files.filter { it.name.startsWith("model.part") }.sortedBy { it.name }.forEach { part -> part.inputStream().use { it.copyTo(out) } }
+        }
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,8 +31,8 @@ android {
         applicationId = "com.skyla.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.9.0"
+        versionCode = 18
+        versionName = "2.0.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -77,6 +94,16 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+    }
+}
+
+val joinEar = tasks.register<JoinEar>("joinEar") {
+    parts.from(rootProject.fileTree("ear") { include("model.part*") })
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(joinEar, JoinEar::outputDir)
     }
 }
 

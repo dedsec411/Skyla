@@ -262,7 +262,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             cancelSession()
             return START_STICKY
         }
-        if (VoiceEnrollment.active && intent?.action != ACTION_STOP) return START_STICKY
+        if ((VoiceEnrollment.active || com.skyla.assistant.ears.VoiceLab.active) && intent?.action != ACTION_STOP) return START_STICKY
         when (intent?.action) {
             ACTION_LISTEN -> {
                 followUpTurn = false
@@ -461,7 +461,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             }
             SkylaState.set(Mode.SLEEPING)
             holdWakeLock(false)
-        } else if (Prefs.wakeEnabled && (screenOn || Prefs.wakeLockEnabled && !com.skyla.assistant.core.Saver.active) && !pausedForCall) {
+        } else if (!com.skyla.assistant.ears.VoiceLab.active && Prefs.wakeEnabled && (screenOn || Prefs.wakeLockEnabled && !com.skyla.assistant.core.Saver.active) && !pausedForCall) {
             engine.listenForWake()
             SkylaState.set(Mode.WAKE)
             holdWakeLock(true)

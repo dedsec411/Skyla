@@ -1,0 +1,92 @@
+package com.skyla.assistant.ears
+
+import android.app.ActivityManager
+import android.content.Context
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.skyla.assistant.brain.Devanagari
+import com.skyla.assistant.core.SkylaLog
+
+class UrduEar(private val context: Context) {
+    private var recognizer: OfflineRecognizer? = null
+    private var tried = false
+    private var slow = 0
+    private val head = FloatArray(3200)
+    private val tail = FloatArray(6400)
+
+    @Synchronized fun prepare(): Boolean {
+        if (recognizer != null) return true
+        if (tried) return false
+        val memory = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(memory)
+        if (memory.lowMemory || memory.availMem in 1..NEEDED) {
+            SkylaLog.add("URDU", "waiting for memory, ${memory.availMem / 1_000_000} MB free")
+            return false
+        }
+        tried = true
+        return try {
+            val started = System.currentTimeMillis()
+            Devanagari.load(context.assets.open("models/urdu_words.txt").bufferedReader().readText())
+            recognizer = OfflineRecognizer(
+                context.assets,
+                OfflineRecognizerConfig(
+                    featConfig = FeatureConfig(sampleRate = ListenEngine.SAMPLE_RATE, featureDim = 80),
+                    modelConfig = OfflineModelConfig(
+                        nemo = OfflineNemoEncDecCtcModelConfig(model = "models/urdu/model.onnx"),
+                        tokens = "models/urdu/tokens.txt",
+                        numThreads = 4
+                    )
+                )
+            )
+            SkylaLog.add("URDU", "ear ready in ${System.currentTimeMillis() - started} ms")
+            true
+        } catch (t: Throwable) {
+            SkylaLog.error("URDU", t)
+            false
+        }
+    }
+
+    @Synchronized fun hear(samples: FloatArray): String {
+        val r = recognizer ?: return ""
+        if (samples.size < 4800) return ""
+        val started = System.currentTimeMillis()
+        val stream = r.createStream()
+        return try {
+            stream.acceptWaveform(head + samples + tail, ListenEngine.SAMPLE_RATE)
+            r.decode(stream)
+            val roman = Devanagari.roman(r.getResult(stream).text)
+            val took = System.currentTimeMillis() - started
+            SkylaLog.add("URDU", "${samples.size * 1000L / ListenEngine.SAMPLE_RATE} ms of speech in $took ms")
+            slow = if (took > TOO_SLOW) slow + 1 else 0
+            roman
+        } catch (t: Throwable) {
+            SkylaLog.error("URDU", t)
+            ""
+        } finally {
+            stream.release()
+            if (slow >= 3) {
+                SkylaLog.add("URDU", "too slow on this phone, using the main ear")
+                drop()
+            }
+        }
+    }
+
+    private fun drop() {
+        recognizer?.release()
+        recognizer = null
+    }
+
+    @Synchronized fun release() {
+        drop()
+        tried = false
+        slow = 0
+    }
+
+    private companion object {
+        const val NEEDED = 420_000_000L
+        const val TOO_SLOW = 4000L
+    }
+}

@@ -96,6 +96,12 @@
             android:theme="@style/Theme.Skyla" />
 
         <activity
+            android:name=".ui.VoiceLabActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Skyla" />
+
+        <activity
             android:name=".ui.AssistActivity"
             android:exported="true"
             android:excludeFromRecents="true"

@@ -11,7 +11,7 @@ object RomanUrdu {
         "how much battery" to listOf("battery kitni hai", "battery kitni bachi hai", "battery kitni reh gayi hai", "charging kitni hai", "battery batao"),
         "what's the weather" to listOf("mausam kaisa hai", "aaj mausam kaisa hai", "mausam batao", "mausam ka haal batao"),
         "volume down" to listOf("awaz kam karo", "awaz kam kar do", "awaz ahista karo", "volume kam karo"),
-        "volume up" to listOf("awaz zyada karo", "awaz barhao", "awaz tez karo", "awaz oonchi karo", "volume zyada karo", "volume barhao"),
+        "volume up" to listOf("awaz zyada karo", "awaz barhao", "awaz barha do", "awaz tez karo", "awaz oonchi karo", "volume zyada karo", "volume barhao", "volume barha do"),
         "mute" to listOf("awaz band karo", "volume band karo"),
         "play music" to listOf("gana chalao", "gana chala do", "gana lagao", "gaane chalao", "music chalao", "music lagao"),
         "pause the music" to listOf("gana band karo", "gana band kar do", "music band karo"),
@@ -21,8 +21,8 @@ object RomanUrdu {
         "turn off wifi" to listOf("wifi band karo", "wifi off karo", "wifi band kar do"),
         "turn on bluetooth" to listOf("bluetooth on karo", "bluetooth chalao"),
         "turn off bluetooth" to listOf("bluetooth band karo", "bluetooth off karo"),
-        "turn on mobile data" to listOf("data on karo", "mobile data on karo", "internet on karo", "internet chalao"),
-        "turn off mobile data" to listOf("data band karo", "mobile data band karo", "internet band karo"),
+        "turn on mobile data" to listOf("data on karo", "mobile data on karo", "internet on karo", "internet on kar do", "internet chalao"),
+        "turn off mobile data" to listOf("data band karo", "mobile data band karo", "internet band kar do", "internet band karo"),
         "turn on hotspot" to listOf("hotspot on karo", "hotspot chalao"),
         "turn off hotspot" to listOf("hotspot band karo"),
         "lock the phone" to listOf("phone lock karo", "phone lock kar do", "screen lock karo"),
@@ -157,7 +157,7 @@ object RomanUrdu {
     private val saysOff = Regex("\\b(off|of|band|bund|bandh)\\b")
     private val saysOn = Regex("\\bon\\b")
 
-    fun translate(clean: String, person: (String) -> Float = { 0f }, app: (String) -> Float = { 0f }): Heard? {
+    fun translate(clean: String, person: (String) -> Float = { 0f }, app: (String) -> Float = { 0f }, guess: Boolean = true): Heard? {
         val whole = clean.trim().replace(andKaro, "on ")
         if (whole.length < 4 || whole.length > 160) return null
         val exact = SoundMatch.sounds(UrduGrammar.trim(whole))
@@ -165,18 +165,19 @@ object RomanUrdu {
         fixedSounds.firstOrNull { it.sounds == exact || it.sounds == plain }?.let { return Heard(it.english, 1f) }
         UrduGrammar.translate(whole, app)?.let { return Heard(it, 0.95f) }
         val text = UrduGrammar.trim(whole)
-        if (text.length < 5 || text.length > 60 || story.containsMatchIn(text)) return null
+        if (text.length < 5 || text.length > 60) return null
         for ((re, out) in typed) re.find(text)?.let { m ->
             var r = out.replace("%1", m.groupValues[1].trim())
             if (m.groupValues.size > 2) r = r.replace("%2", m.groupValues[2].trim())
             return Heard(r, 1f)
         }
+        if (story.containsMatchIn(text)) return null
         NameBook.phrase(text)?.let { return Heard(it, 0.97f) }
         val said = SoundMatch.sounds(text)
         if (said.length < 4) return null
         val offers = mutableListOf<Heard>()
 
-        val (label, p) = HeardModel.guess(said) ?: ("" to 0f)
+        val (label, p) = (if (guess && !Hearing.isUrdu(text)) HeardModel.guess(said) else null) ?: ("" to 0f)
         val target = label.removePrefix("open ")
         val usable = label.isNotEmpty() && label != "none" && label != "slot" && (target == label || app(target) >= 0.9f)
         if (usable && p >= 0.35f) offers.add(Heard(label, 0.66f + 0.2f * p, p >= 0.6f, p))

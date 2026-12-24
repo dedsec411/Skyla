@@ -4,6 +4,7 @@ object SoundMatch {
     const val SURE = 0.80f
     const val MAYBE = 0.55f
     const val GAP = 0.05f
+    private const val ASK = 0.78f
 
     private val digraphs = listOf("ph" to "f", "sh" to "S", "ch" to "C", "kh" to "k", "gh" to "g", "th" to "t", "ck" to "k", "qu" to "kw", "q" to "k", "x" to "ks")
     private const val vowels = "aeiou"
@@ -59,6 +60,18 @@ object SoundMatch {
 
     private fun words(s: String) = s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
 
+    private fun rest(s: String) = s.dropWhile { it !in vowels }
+
+    private fun lostStart(query: String, name: String): Float {
+        val q = sounds(query)
+        val n = sounds(name)
+        if (q.length < 3 || n.length < 4) return 0f
+        if (q.length >= 4 && n.length - q.length in 1..3 && n.endsWith(q)) return ASK
+        val a = rest(q)
+        val b = rest(n)
+        return if (a.length < 3 || b.length < 3) 0f else minOf(ASK, nearness(a, b) * 0.84f)
+    }
+
     fun name(query: String, name: String): Float {
         val q = words(query).filterNot { it == "my" }
         val n = words(name)
@@ -74,6 +87,7 @@ object SoundMatch {
         }
         val exact = joined == n.joinToString("") || q.all { it in n }
         if (exact) return maxOf(best, 0.97f)
+        best = maxOf(best, lostStart(joined, n.joinToString("")), if (n.size > 1) lostStart(q.last(), n.last()) * 0.9f else lostStart(q.first(), n.first()) * 0.96f)
         return minOf(best, if (sounds(joined).length < 4) 0.78f else 0.96f)
     }
 
