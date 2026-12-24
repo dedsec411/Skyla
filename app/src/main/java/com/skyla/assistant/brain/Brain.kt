@@ -61,6 +61,7 @@ object Brain {
         var text = CommandParser.clean(raw)
         noticeLanguage(context, text)
         if (followUp != null) {
+            if (followUp is Pending.QuizAnswer && text.isBlank() && !followUp.expired() && !UnlockGate.needsUnlock(context)) return com.skyla.assistant.actions.CareBook.answer(followUp, "")
             if (followUp is Pending.ChatOffer && (text.isBlank() || followUp.expired())) return Reply("", done = true)
             if (text.isBlank() || followUp.expired() || UnlockGate.needsUnlock(context)) {
                 if (followUp is Pending.AgentConfirm) AppAgent.stop()
@@ -168,14 +169,14 @@ object Brain {
         if (Hearing.isUrdu(text) && (words > 1 || Hearing.urduShare(text) == 1f)) Prefs.lastUrdu = true
         else if (words >= 2 && Hearing.urduShare(text) < 0.34f) {
             val c = CommandParser.parse(text)
-            if (c is Cmd.Namaz || c is Cmd.Udhaar || c is Cmd.Spend || c is Cmd.PowerCut) {
+            if (c?.desi == true) {
                 if (!Regex("\\b(what|when|who|how|i|me|my|the|is|show|time|prayer|owes?)\\b").containsMatchIn(text)) Prefs.lastUrdu = true else Prefs.lastUrdu = false
             } else Prefs.lastUrdu = urdu(context, text, c)?.let { it.sure && it.trust >= 0.85f } == true
         }
     }
 
     fun urdu(context: Context, text: String, first: Cmd?): RomanUrdu.Heard? {
-        if (!Prefs.romanUrdu || first is Cmd.Namaz || first is Cmd.Udhaar || first is Cmd.Spend || first is Cmd.PowerCut) return null
+        if (!Prefs.romanUrdu || first?.desi == true) return null
         return RomanUrdu.take(text, first, RomanUrdu.translate(
             text,
             person = { ContactFinder.best(context, it)?.score ?: 0f },
@@ -257,6 +258,7 @@ object Brain {
     private fun resolve(context: Context, p: Pending, text: String, raw: String): Reply? {
         val isYes = Confirmation.approved(raw)
         val isNo = no.containsMatchIn(text)
+        if (p is Pending.QuizAnswer) return com.skyla.assistant.actions.CareBook.answer(p, text)
         if (p !is Pending.AgentConfirm && p !is Pending.ChatOffer && text.matches(Regex("^(cancel|never ?mind|forget it|stop)$"))) return Reply(Persona.cancelled())
         return when (p) {
             is Pending.WaCallWho -> Actions.waCall(context, text, p.video)
@@ -311,6 +313,19 @@ object Brain {
                 isNo -> Reply("Okay, not sending it.")
                 text.startsWith("change it to ") || text.startsWith("say ") -> Actions.confirmChat(p.key, p.title, text.removePrefix("change it to ").removePrefix("say "))
                 else -> Reply("I left it unsent.")
+            }
+            is Pending.QuizAnswer -> null
+            is Pending.MedicineName -> {
+                val (at, _) = Medicines.times(text)
+                val c = Medicines.parse(if (Regex("\\b(dawai|medicine|tablet)\\b").containsMatchIn(text)) text else "medicine $text")
+                val name = (c as? Cmd.Medicine)?.name?.ifBlank { null } ?: text
+                if (at.isNotEmpty() || p.times.isNotEmpty()) com.skyla.assistant.actions.CareBook.addMedicine(context, name, at.ifEmpty { p.times })
+                else Reply("What time should I remind you about $name?", expectReply = true, pending = Pending.MedicineTimes(name))
+            }
+            is Pending.MedicineTimes -> {
+                val at = Medicines.times(text).first.ifEmpty { Medicines.times("at $text").first }
+                if (at.isEmpty()) return if (isNo) Reply(Persona.cancelled()) else null
+                com.skyla.assistant.actions.CareBook.addMedicine(context, p.name, at)
             }
             is Pending.PlanText -> Actions.planAdd(context, text)
             is Pending.TeachWho -> Actions.teach(context, text)

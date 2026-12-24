@@ -20,12 +20,15 @@ object WakeWords {
         Sound("KYLA", "▁K Y LA", 1.3f, 0.30f)
     )
 
+    private val jaan = listOf("▁MAYBE ▁JO H N", "▁MANY ▁JO H N", "▁ME DI ▁JO H N", "▁VERY ▁JO H N", "▁MA R Y ▁JO H N", "▁ME R Y ▁JO H N", "▁MAYBE ▁DON E", "▁ME RI ▁JO H N")
+        .mapIndexed { i, t -> Sound("JAAN$i", t, 1.5f, 0.14f) }
+
     private fun number(v: Float) = String.format(java.util.Locale.US, "%.3f", v)
 
-    fun list(sensitivity: Float): String {
+    fun list(sensitivity: Float, name: String = "skyla"): String {
         val s = sensitivity.coerceIn(0f, 1f)
         val loosen = 1.6f - 0.923f * s
-        return sounds.joinToString("/") {
+        return (if (name == "jaan") sounds + jaan else sounds).joinToString("/") {
             "${it.tokens} :${number(it.boost + (s - 0.65f) * 0.5f)} #${number((it.threshold * loosen).coerceIn(0.04f, 0.6f))} @${it.name}"
         }
     }

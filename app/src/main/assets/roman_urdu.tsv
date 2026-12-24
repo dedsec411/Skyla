@@ -616,14 +616,119 @@
 =wasiq	واثق
 =gaye	گئے
 =ghante	گھنٹے
-=krunga	کروں گا
-=krungi	کروں گی
-=kroonga	کروں گا
-=kroongi	کروں گی
-=krenge	کریں گے
-=kreinge	کریں گے
-=kraenge	کریں گے
-=kroge	کرو گے
+=chaand	چاند
+=baray	بڑے
+=bara	بڑا
+=button	بٹن
+=dabayein	دبائیں
+=panadol	پیناڈول
+=loprin	لوپرن
+=insulin	انسولین
+=normal	نارمل
+=bike	بائیک
+=holder	ہولڈر
+=earbud	ایئربڈ
+=sunaoongi	سناؤں گی
+=timetable	ٹائم ٹیبل
+=notes	نوٹس
+=daalein	ڈالیں
+=kehlwana	کہلوانا
+=likhein	لکھیں
+=share	شیئر
+=rescue	ریسکیو
+=chune	چنے
+=bula	بلا
+=madad	مدد
+=shabash	شاباش
+=ramzan	رمضان
+=taqreeban	تقریباً
+=asal	اصل
+=roza	روزہ
+=mubarak	مبارک
+=medicine	میڈیسن
+=score	سکور
+=dekhti	دیکھتی
+=aam	عام
+=aane	آنے
+=aankhon	آنکھوں
+=aaoon	آؤں
+=ai	اے
+=andar	اندر
+=arey	ارے
+=badalne	بدلنے
+=ban	بن
+=banaya	بنایا
+=banti	بنتی
+=bhara	بھرا
+=bhool	بھول
+=bole	بولے
+=boli	بولی
+=cheezein	چیزیں
+=chhe	چھ
+=chhoro	چھوڑو
+=control	کنٹرول
+=daal	ڈال
+=dam	دم
+=disturb	ڈسٹرب
+=door	دور
+=garmiyon	گرمیوں
+=guzar	گزر
+=haal	حال
+=hamesha	ہمیشہ
+=hazir	حاضر
+=hifazat	حفاظت
+=hmm	ہمم
+=hone	ہونے
+=jaisa	جیسا
+=jaise	جیسے
+=jaisi	جیسی
+=jati	جاتی
+=kamaal	کمال
+=khaas	خاص
+=khadim	خادم
+=khaya	کھایا
+=khushi	خوشی
+=koshish	کوشش
+=la	لا
+=lagaya	لگایا
+=li	لی
+=loon	لوں
+=maine	میں نے
+=mareez	مریض
+=mast	مست
+=mil	مل
+=muft	مفت
+=mujh	مجھ
+=not	ناٹ
+=pata	پتہ
+=rok	روک
+=roz	روز
+=sa	سا
+=saal	سال
+=saka	سکا
+=sake	سکے
+=saki	سکی
+=sakte	سکتے
+=sakti	سکتی
+=sar	سر
+=seekhna	سیکھنا
+=seekhte	سیکھتے
+=shor	شور
+=shuru	شروع
+=slow	سلو
+=sochne	سوچنے
+=sun	سن
+=suni	سنی
+=tamaam	تمام
+=taraf	طرف
+=tarah	طرح
+=test	ٹیسٹ
+=thak	تھک
+=tumhari	تمہاری
+=upar	اوپر
+=uth	اٹھ
+=walon	والوں
+=zaya	ضائع
 =karunga	کروں گا
 =karungi	کروں گی
 =karoonga	کروں گا
@@ -632,6 +737,14 @@
 =kareinge	کریں گے
 =karaenge	کریں گے
 =karoge	کرو گے
+=krunga	کروں گا
+=krungi	کروں گی
+=kroonga	کروں گا
+=kroongi	کروں گی
+=krenge	کریں گے
+=kreinge	کریں گے
+=kraenge	کریں گے
+=kroge	کرو گے
 =jaunga	جاؤں گا
 =jaungi	جاؤں گی
 =jaoonga	جاؤں گا
@@ -854,7 +967,6 @@
 =suno	سنو
 =hatao	ہٹاؤ
 =hata	ہٹا
-=normal	نارمل
 =light	لائٹ
 =messages	میسجز
 =messenger	میسنجر
@@ -862,7 +974,6 @@
 =spotify	سپاٹیفائی
 =daraz	دراز
 =calendar	کیلنڈر
-=notes	نوٹس
 =discord	ڈسکارڈ
 =date	ڈیٹ
 =charging	چارجنگ
@@ -1009,23 +1120,18 @@ kyon	کیوں
 duniya	دنیا
 kabhi	کبھی
 sakta	سکتا
-tara	طرح
 pahle	پہلے
 log	لوگ
 hamare	ہمارے
 jae	جائے
 yahi	یہی
 esa	ایسا
-hone	ہونے
 isi	اسی
 hona	ہونا
 yah	یہ
 mulk	ملک
 hamen	ہمیں
-ban	بن
-sal	سال
 apana	اپنا
-shuru	شروع
 logon	لوگوں
 ise	اسے
 peda	پیدا
@@ -1037,19 +1143,14 @@ siyasi	سیاسی
 kahin	کہیں
 samne	سامنے
 jate	جاتے
-sakti	سکتی
 waja	وجہ
-jati	جاتی
 use	اسے
 pas	پاس
 istemal	استعمال
-sakte	سکتے
 tor	طور
 kie	کیے
 hasil	حاصل
 sahab	صاحب
-jese	جیسے
-hal	حال
 bari	بڑی
 khyal	خیال
 deta	دیتا
@@ -1076,7 +1177,6 @@ kahte	کہتے
 islam	اسلام
 bayan	بیان
 jindgi	زندگی
-tamam	تمام
 hukumat	حکومت
 mutabik	مطابق
 mushkil	مشکل
@@ -1098,15 +1198,12 @@ baki	باقی
 soch	سوچ
 arab	عرب
 shikar	شکار
-ane	آنے
 chahta	چاہتا
 halat	حالات
 lig	لیگ
 rakhta	رکھتا
-chand	چند
 zindgi	زندگی
 tera	تیرا
-test	ٹیسٹ
 dusra	دوسرا
 khatm	ختم
 si	سی
@@ -1120,24 +1217,18 @@ wahi	وہی
 mukamal	مکمل
 doran	دوران
 ger	غیر
-sar	سر
 unhen	انہیں
 behatar	بہتر
 dor	دور
 parti	پارٹی
 surat	صورت
-pata	پتہ
 masla	مسئلہ
 tu	تو
-asal	اصل
 shadi	شادی
 musalman	مسلمان
 tere	تیرے
-mil	مل
-dur	دور
 bachchon	بچوں
 aham	اہم
-koshish	کوشش
 hak	حق
 shikast	شکست
 bana	بنا
@@ -1154,8 +1245,6 @@ khuda	خدا
 midiya	میڈیا
 rahta	رہتا
 nikla	نکلا
-madad	مدد
-jesa	جیسا
 rah	رہ
 kitab	کتاب
 itana	اتنا
@@ -1165,7 +1254,6 @@ hawale	حوالے
 urdu	اردو
 awam	عوام
 teri	تیری
-walon	والوں
 kimat	قیمت
 kayam	قائم
 pak	پاک
@@ -1173,7 +1261,6 @@ kare	کرے
 galib	غالب
 kher	خیر
 aksar	اکثر
-andar	اندر
 ate	آتے
 janta	جانتا
 elan	اعلان
@@ -1190,7 +1277,6 @@ kap	کپ
 rakhne	رکھنے
 islami	اسلامی
 bahar	باہر
-am	عام
 dekhte	دیکھتے
 behatrin	بہترین
 asar	اثر
@@ -1206,15 +1292,11 @@ gul	گل
 masel	مسائل
 rakha	رکھا
 sodi	سعودی
-hamesha	ہمیشہ
 khabar	خبر
-li	لی
 mohabat	محبت
 jang	جنگ
 kamyabi	کامیابی
-guzar	گزر
 chiz	چیز
-saka	سکا
 dard	درد
 eshiya	ایشیا
 komi	قومی
@@ -1222,7 +1304,6 @@ wah	وہ
 samjha	سمجھا
 die	دیے
 pahunch	پہنچ
-upar	اوپر
 gari	گاڑی
 program	پروگرام
 paya	پایا
@@ -1237,7 +1318,6 @@ riport	رپورٹ
 rahte	رہتے
 warna	ورنہ
 pari	پڑی
-sake	سکے
 amali	عملی
 kom	قوم
 sach	سچ
@@ -1246,7 +1326,6 @@ jise	جسے
 bager	بغیر
 balki	بلکہ
 sare	سارے
-sa	سا
 lage	لگے
 mohamad	محمد
 buniyadi	بنیادی
@@ -1258,7 +1337,6 @@ para	پڑا
 galat	غلط
 natija	نتیجہ
 kadam	قدم
-taraf	طرف
 karib	قریب
 talim	تعلیم
 mahol	ماحول
@@ -1275,7 +1353,6 @@ barh	بڑھ
 rikord	ریکارڈ
 mot	موت
 bethe	بیٹھے
-khushi	خوشی
 jante	جانتے
 buniyad	بنیاد
 banane	بنانے
@@ -1315,7 +1392,6 @@ dikhe	دکھائی
 bane	بنے
 wakya	واقعہ
 wot	ووٹ
-dal	ڈال
 ibadat	عبادت
 sara	سارا
 insani	انسانی
@@ -1341,7 +1417,6 @@ pure	پورے
 sheri	شاعری
 tumhen	تمہیں
 ilekshan	الیکشن
-banaya	بنایا
 tabdil	تبدیل
 hesiyat	حیثیت
 dushman	دشمن
@@ -1360,7 +1435,6 @@ moka	موقع
 chahe	چاہے
 mar	مار
 jal	جل
-dam	دم
 bura	برا
 doston	دوستوں
 tankid	تنقید
@@ -1371,8 +1445,6 @@ rahne	رہنے
 nakami	ناکامی
 hoki	ہاکی
 rakhna	رکھنا
-bhul	بھول
-khas	خاص
 khak	خاک
 parda	پردہ
 talab	طلب
@@ -1415,7 +1487,6 @@ ful	پھول
 cheyarmen	چیئرمین
 banda	بندہ
 shakhs	شخص
-shor	شور
 nizam	نظام
 pabandi	پابندی
 taraki	ترقی
@@ -1430,7 +1501,6 @@ pedawar	پیداوار
 taki	تاکہ
 khubsurat	خوبصورت
 pae	پائے
-banti	بنتی
 bord	بورڈ
 mamul	معمول
 karobar	کاروبار
@@ -1467,7 +1537,6 @@ japan	جاپان
 rupae	روپے
 almi	عالمی
 samajhte	سمجھتے
-mujh	مجھ
 suraj	سورج
 hukam	حکم
 kort	کورٹ
@@ -1512,7 +1581,6 @@ natije	نتیجے
 iran	ایران
 jamaton	جماعتوں
 shahadat	شہادت
-ankhon	آنکھوں
 bimariyon	بیماریوں
 khwab	خواب
 niga	نگاہ
@@ -1670,7 +1738,6 @@ mamalik	ممالک
 udasi	اداسی
 boling	بالنگ
 gali	گلی
-kamal	کمال
 ges	گیس
 ilake	علاقے
 ganw	گاؤں
@@ -1691,7 +1758,6 @@ kabil	قابل
 sawalat	سوالات
 tang	تنگ
 idhar	ادھر
-roz	روز
 kharid	خرید
 afaganistan	افغانستان
 khatarnak	خطرناک
@@ -1708,12 +1774,10 @@ badle	بدلے
 kahti	کہتی
 garib	غریب
 saken	سکیں
-tumhari	تمہاری
 khub	خوب
 kensar	کینسر
 larna	لڑنا
 lot	لوٹ
-sochne	سوچنے
 uthi	اٹھی
 shakhsiyat	شخصیت
 silsila	سلسلہ
@@ -1783,7 +1847,6 @@ lare	لڑائی
 manzar	منظر
 klas	کلاس
 jarmni	جرمنی
-uth	اٹھ
 mazbut	مضبوط
 kamar	قمر
 kameti	کمیٹی
@@ -1820,7 +1883,6 @@ sadgi	سادگی
 azadi	آزادی
 sochna	سوچنا
 parinde	پرندے
-mene	میں
 kem	قائم
 talak	طلاق
 stet	اسٹیٹ
@@ -1830,7 +1892,6 @@ rokne	روکنے
 sentral	سنٹرل
 asenbli	اسمبلی
 rabta	رابطہ
-la	لا
 daftar	دفتر
 martba	مرتبہ
 bartanwi	برطانوی
@@ -1891,7 +1952,6 @@ macha	مچا
 fikar	فکر
 yak	یک
 nakshe	نقش
-e	اے
 hamla	حملہ
 stok	اسٹاک
 dolat	دولت
@@ -1916,7 +1976,6 @@ shisha	شیشہ
 rokna	روکنا
 anjam	انجام
 talwar	تلوار
-sun	سن
 wakil	وکیل
 dast	دست
 armi	آرمی
@@ -1942,7 +2001,6 @@ ked	قید
 sochta	سوچتا
 bina	بنا
 mushkilat	مشکلات
-rok	روک
 chenpiyan	چیمپئن
 intarneshanal	انٹرنیشنل
 irani	ایرانی
@@ -1959,7 +2017,6 @@ kalchar	کلچر
 nanbar	نمبر
 darpesh	درپیش
 kuran	قرآن
-saki	سکی
 pahunchi	پہنچی
 bhala	بھلا
 hamle	حملے
@@ -2047,7 +2104,6 @@ betab	بیتاب
 beti	بیٹی
 samajhti	سمجھتی
 marakazi	مرکزی
-not	نوٹ
 alim	عالم
 gird	گرد
 ahad	عہد
@@ -2067,7 +2123,6 @@ khushbu	خوشبو
 fulon	پھولوں
 nojwanon	نوجوانوں
 salahiyat	صلاحیت
-jesi	جیسی
 bam	بم
 wirat	ویراٹ
 masala	مصالحہ
@@ -2137,7 +2192,6 @@ lijie	لیجئے
 janat	جنت
 inam	انعام
 chenals	چینلز
-chizen	چیزیں
 rus	روس
 izahar	اظہار
 tar	تر
@@ -2165,7 +2219,6 @@ riyasti	ریاستی
 charon	چاروں
 wan	ون
 baron	بڑوں
-garmiyon	گرمیوں
 rahin	رہیں
 iktdar	اقتدار
 hindu	ہندو
@@ -2276,7 +2329,6 @@ shataranj	شطرنج
 ritayarment	ریٹائرمنٹ
 chok	چوک
 didae	دیدۂ
-dekhti	دیکھتی
 eni	آئینی
 mulajim	ملازم
 bap	باپ
@@ -2389,7 +2441,6 @@ kahta	کہتا
 tora	توڑا
 dida	دیدہ
 jina	جینا
-badalne	بدلنے
 mashin	مشین
 bijnes	بزنس
 adalton	عدالتوں
@@ -2524,7 +2575,6 @@ mujakrat	مذاکرات
 uthne	اٹھنے
 mahirin	ماہرین
 mukhatib	مخاطب
-bhara	بھرا
 chara	چارہ
 khasta	خستہ
 sayasi	سیاسی
@@ -2632,9 +2682,7 @@ manaya	منایا
 tasar	تاثر
 khwahishat	خواہشات
 gahe	گاہے
-sikhna	سیکھنا
 manane	منانے
-lagaya	لگایا
 parenge	پڑیں
 dastakhat	دستخط
 derektar	ڈائریکٹر
@@ -2831,7 +2879,6 @@ andheron	اندھیروں
 pucho	پوچھو
 pahunchaya	پہنچایا
 betsmenon	بیٹسمینوں
-hazir	حاضر
 baham	بہم
 aruj	عروج
 bayaniya	بیانیہ
@@ -3087,7 +3134,6 @@ tanajar	تناظر
 shokin	شوقین
 fal	پھل
 parhate	پڑھاتے
-mubarak	مبارک
 kayadat	قیادت
 peshe	پیش
 speshal	سپیشل
@@ -3108,7 +3154,6 @@ taham	تاہم
 hashmi	ہاشمی
 alabata	البتہ
 samjhega	سمجھے
-thak	تھک
 raftar	رفتار
 hikamten	حکمت
 jastin	جسٹن
@@ -3195,7 +3240,6 @@ kabanin	قوانین
 unako	انکو
 herani	حیرانی
 sekal	سائیکل
-suni	سنی
 pozishan	اپوزیشن
 mulajamat	ملازمت
 fisad	فیصد
@@ -3489,7 +3533,6 @@ dikhana	دکھانا
 hakuk	حقوق
 kagazi	کاغذی
 artikal	آرٹیکل
-bula	بلا
 pleyar	پلیئر
 buzurgon	بزرگوں
 asalub	اسلوب
@@ -3509,7 +3552,6 @@ bekadar	قدر
 owlin	اولین
 jhukne	جھکنے
 masiha	مسیحا
-khaya	کھایا
 hukumran	حکمران
 khoj	کھوج
 pano	پانو
@@ -3531,14 +3573,12 @@ shad	شاد
 khwabon	خوابوں
 akram	اکرم
 kumat	حکومت
-dalen	ڈالیں
 dikhata	دکھاتا
 ibtde	ابتدائی
 pesha	پیشہ
 barahwan	بارہواں
 shishae	شیشۂ
 kaptani	کپتانی
-roza	روزہ
 rasma	رسما
 markit	مارکیٹ
 sidat	شدت
@@ -3639,7 +3679,6 @@ bagat	باغات
 zariya	ذریعہ
 riweti	روایتی
 parhta	پڑھتا
-mast	مست
 trak	ٹرک
 sakne	سکنے
 jancha	جانچا
@@ -3741,7 +3780,6 @@ manate	مناتے
 kabile	قابل
 manzuri	منظوری
 parakhte	پرکھتے
-mariz	مریض
 bahadur	بہادر
 makus	معکوس
 girane	گرانے
@@ -3769,7 +3807,6 @@ inafradi	انفرادی
 ilektronik	الیکٹرانک
 takaza	تقاضا
 indi	انڈی
-hifazat	حفاظت
 kabhar	کبھار
 hartal	ہڑتال
 tenkar	ٹینکر
@@ -4298,7 +4335,6 @@ wake	واقعی
 perwi	پیروی
 adanan	عدنان
 jamil	جمیل
-boli	بولی
 gusar	گسار
 gardash	گردش
 behangam	ہنگم
@@ -4390,7 +4426,6 @@ salafon	سلاخوں
 lathi	لاٹھی
 rir	ریڑ
 biliyan	بلین
-takriban	تقریبا
 dahli	دہلی
 anamol	انمول
 sarabri	سروری
@@ -4511,7 +4546,6 @@ parangi	فرنگی
 tashngi	تشنگی
 benkon	بینکوں
 kashtkaron	کاشتکاروں
-are	آڑے
 sulman	سلمان
 sah	سہ
 bakri	بکری
@@ -4933,7 +4967,6 @@ manti	مانتی
 kuhten	قوتیں
 mashawarat	مشاورت
 parhte	پڑھتے
-buton	بتوں
 lef	لائف
 wiman	ویمن
 benazir	نظیر
@@ -5518,7 +5551,6 @@ grinhos	گرین
 galiban	غالبا
 loh	لہو
 alamten	علامتیں
-choro	چھوڑو
 mangi	مانگی
 johri	جوہری
 magarab	مغرب
@@ -5770,7 +5802,6 @@ bekhadar	قدر
 bemba	بیمبا
 dikhae	دکھائے
 tajwiz	تجویز
-sikhte	سیکھتے
 sayane	سیانے
 ejenas	ایجنسیوں
 kamil	کامل
@@ -6165,7 +6196,6 @@ eraz	اعراض
 eba	عبا
 khamse	خامس
 tasarasal	تسلسل
-zaya	ضائع
 mulazmit	ملازمت
 bezubanon	زبانوں
 akhtiyar	اختیار
@@ -6901,7 +6931,6 @@ hasta	آہستہ
 ajla	عاجلہ
 kamlao	کاملہ
 thami	تھمی
-lun	لوں
 yekina	یقینا
 wajuhat	وجوہات
 hafta	ہفتہ
@@ -8309,7 +8338,6 @@ rafatan	رفتن
 tahasha	تحاشا
 samudr	سمندر
 saltanak	سلطنت
-muft	مفت
 apadet	اپڈیٹ
 aktubar	اکتوبر
 mukrahat	مسکراہٹ
@@ -9177,7 +9205,6 @@ nameshi	نمائشی
 sobhe	صوبائی
 anasiron	عناصر
 zof	ضعف
-khadim	خادم
 markji	مرکزی
 mariza	مریضہ
 nafsiyati	نفسیاتی
@@ -11256,7 +11283,6 @@ julte	جلتے
 wajarten	وزارتیں
 saratar	سارتر
 digal	ڈیگال
-share	شرح
 planing	پلاننگ
 cher	چهیڑ
 amada	آمادہ
@@ -11283,7 +11309,6 @@ maksud	مقصود
 siyasidanon	سیاستدانوں
 kashana	کاشانہ
 halkan	ہلکان
-bole	بولے
 opanars	اوپنر
 pahni	پہنی
 buzdar	بزدار

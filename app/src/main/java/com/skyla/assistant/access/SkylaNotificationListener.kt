@@ -58,11 +58,12 @@ class SkylaNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        if (Prefs.bikeMode && sbn.notification.category == Notification.CATEGORY_CALL) caller(sbn)
         if (!ChatInbox.handles(sbn.packageName)) return
         val chat = runCatching { ChatInbox.read(sbn) }.getOrNull() ?: return
         val fresh = chat.time > (seen[chat.key] ?: 0L)
         seen[chat.key] = maxOf(chat.time, seen[chat.key] ?: 0L)
-        if (!fresh || Prefs.announceChats == "off" || (chat.group && !Prefs.announceGroups)) return
+        if (!fresh || (Prefs.announceChats == "off" && !Prefs.bikeMode) || (chat.group && !Prefs.announceGroups)) return
         val rank = Ranking()
         if (rankingMap.getRanking(sbn.key, rank) && (!rank.matchesInterruptionFilter() || rank.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT)) return
         waiting.remove(chat.key)?.let { main.removeCallbacks(it) }
@@ -72,6 +73,21 @@ class SkylaNotificationListener : NotificationListenerService() {
         }
         waiting[chat.key] = go
         main.postDelayed(go, 2500)
+    }
+
+    private var lastCaller = ""
+    private var lastCallerAt = 0L
+
+    private fun caller(sbn: StatusBarNotification) {
+        val mode = getSystemService(android.media.AudioManager::class.java)?.mode
+        if (mode != android.media.AudioManager.MODE_RINGTONE) return
+        val name = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty().take(40)
+        val now = System.currentTimeMillis()
+        if (name.isBlank() || name == lastCaller && now - lastCallerAt < 60_000L) return
+        lastCaller = name
+        lastCallerAt = now
+        val who = if (name.count { it.isDigit() } > 5) "An unknown number" else name
+        com.skyla.assistant.voice.SkylaVoice.speak(this, "$who is calling.")
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {

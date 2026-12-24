@@ -127,7 +127,7 @@ object Actions {
 
     private val informational = setOf(
         Cmd.Status::class, Cmd.Weather::class, Cmd.ReadNotifications::class, Cmd.ReadScreen::class,
-        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class, Cmd.PlanAsk::class, Cmd.Namaz::class, Cmd.Udhaar::class, Cmd.Spend::class, Cmd.PowerCut::class
+        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class, Cmd.PlanAsk::class, Cmd.Namaz::class, Cmd.Udhaar::class, Cmd.Spend::class, Cmd.PowerCut::class, Cmd.Medicine::class, Cmd.Fasting::class, Cmd.Cricket::class
     )
 
     fun isInformational(cmd: Cmd) = informational.contains(cmd::class)
@@ -155,6 +155,13 @@ object Actions {
         is Cmd.Udhaar -> DayBook.udhaar(cmd)
         is Cmd.Spend -> DayBook.spend(cmd)
         is Cmd.PowerCut -> DayBook.power(ctx, cmd)
+        is Cmd.Medicine -> CareBook.medicine(ctx, cmd)
+        is Cmd.Fasting -> CareBook.fasting(ctx, cmd)
+        is Cmd.Cricket -> CareBook.cricket(ctx, cmd.team)
+        is Cmd.Study -> CareBook.study(ctx, cmd)
+        is Cmd.Mode -> CareBook.mode(ctx, cmd)
+        is Cmd.Clip -> CareBook.clip(ctx, cmd.text)
+        Cmd.Madad -> CareBook.madad(ctx)
         is Cmd.ShowAlarms -> {
             start(ctx, Intent(AlarmClock.ACTION_SHOW_ALARMS))
             Reply("Here are your alarms!")
@@ -1023,7 +1030,7 @@ object Actions {
         val maps = "com.google.android.apps.maps"
         val hasMaps = ctx.packageManager.getLaunchIntentForPackage(maps) != null
         val nearby = place.contains("near") || place.startsWith("nearest") || place.startsWith("closest")
-        val uri = if (hasMaps && !nearby) Uri.parse("google.navigation:q=" + Uri.encode(place)) else Uri.parse("geo:0,0?q=" + Uri.encode(place))
+        val uri = if (hasMaps && !nearby) Uri.parse("google.navigation:q=" + Uri.encode(place) + if (Prefs.bikeMode) "&mode=l" else "") else Uri.parse("geo:0,0?q=" + Uri.encode(place))
         val i = Intent(Intent.ACTION_VIEW, uri)
         if (hasMaps) i.setPackage(maps)
         if (!start(ctx, i)) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/" + Uri.encode(place))))

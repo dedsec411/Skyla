@@ -3,7 +3,10 @@ package com.skyla.assistant.brain
 /** Default deny. A weather request must never fall back to home or GPS while locked. */
 object CommandPolicy {
     fun allowedWhileLocked(cmd: Cmd?): Boolean = when (cmd) {
-        Cmd.Cancel, is Cmd.Calculate, is Cmd.Flashlight -> true
+        Cmd.Cancel, Cmd.Madad, is Cmd.Calculate, is Cmd.Flashlight -> true
+        is Cmd.Fasting -> cmd.op == "when"
+        is Cmd.Cricket -> false
+        is Cmd.Medicine -> cmd.op == "taken"
         is Cmd.Namaz -> !cmd.what.startsWith("alerts")
         is Cmd.Weather -> !cmd.place.isNullOrBlank()
         is Cmd.Status -> cmd.what in setOf("time", "date", "battery", "network")

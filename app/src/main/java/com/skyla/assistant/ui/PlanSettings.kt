@@ -30,6 +30,8 @@ import com.skyla.assistant.actions.Actions
 import com.skyla.assistant.actions.DayBook
 import com.skyla.assistant.actions.PlannerAlarms
 import com.skyla.assistant.brain.Khata
+import com.skyla.assistant.brain.Madad
+import com.skyla.assistant.brain.Medicines
 import com.skyla.assistant.brain.Planner
 import com.skyla.assistant.brain.PowerCuts
 import com.skyla.assistant.brain.RoutineBook
@@ -173,11 +175,25 @@ fun UrduTalk() {
         }
     }
     Label("Urdu voice")
+    var engine by remember { mutableStateOf(Prefs.urduEngine) }
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((id, label) in listOf("skyla" to "Skyla", "google" to "Google")) Chip(label, engine == id) {
+            engine = id
+            UrduVoice.chooseEngine(ctx, id) {
+                tick++
+                if (id == "skyla") SkylaVoice.speakUrdu(ctx, HELLO)
+            }
+        }
+    }
+    if (engine == "skyla") {
+        Hint("My own Pakistani voice. It's built in and needs no internet.")
+        return
+    }
     val voices = remember(tick) { UrduVoice.voices() }
     if (voices.isEmpty()) {
-        Hint("Your phone doesn't have an Urdu voice yet. Get Google's free one, choose Urdu (Pakistan), then come back here. Until then I answer in English.")
+        Hint("Google's Urdu voice isn't on this phone yet. Choose Urdu (Pakistan) in the next screen, then come back here.")
         Spacer(Modifier.height(8.dp))
-        SkyButton("Get the Urdu voice") {
+        SkyButton("Get Google's Urdu voice") {
             if (runCatching { ctx.startActivity(UrduVoice.installIntent()) }.isFailure) runCatching { ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS")) }
         }
     } else FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -185,10 +201,110 @@ fun UrduTalk() {
             Chip("Voice ${i + 1}", v.name == chosen || chosen.isBlank() && i == 0) {
                 chosen = v.name
                 UrduVoice.choose(v.name)
-                SkylaVoice.speakUrdu(ctx, "سلام! میں سکائلہ ہوں۔ کیا حال ہے؟")
+                SkylaVoice.speakUrdu(ctx, HELLO)
             }
         }
     }
+}
+
+private const val HELLO = "سلام! میں سکائلہ ہوں۔ کیا حال ہے؟"
+
+@Composable
+fun CareSettings() {
+    val ctx = LocalContext.current
+    var easy by remember { mutableStateOf(Prefs.easyMode) }
+    var tick by remember { mutableIntStateOf(0) }
+    var name by remember { mutableStateOf("") }
+    var times by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.data?.let { uri ->
+            ctx.contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { c ->
+                if (c.moveToFirst()) Madad.add(Madad.Person(c.getString(0).orEmpty(), c.getString(1).orEmpty()))
+            }
+            tick++
+        }
+    }
+    val allow = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
+    Hint("A home screen with big buttons and faces. Say \"ammi mode on\". Hold the clock to leave it.")
+    ToggleRow("Big button home screen", "Works when Skyla is the home app.", easy) {
+        easy = it
+        Prefs.easyMode = it
+    }
+    Label("Family")
+    Hint("They show up as big buttons. If you say \"madad\", I wait 8 seconds, then text them all your location and call the first one. Your SMS charges apply.")
+    val people = remember(tick) { Madad.people }
+    for (p in people) Removable(p.name, p.number) {
+        Madad.remove(p)
+        tick++
+    }
+    Spacer(Modifier.height(8.dp))
+    if (people.size < 6) SkyButton("Add a person") {
+        runCatching { pick.launch(android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
+    }
+    val needs = remember(tick) { listOf(android.Manifest.permission.SEND_SMS, android.Manifest.permission.CALL_PHONE, android.Manifest.permission.ACCESS_FINE_LOCATION).filterNot { hasPerm(ctx, it) } }
+    if (people.isNotEmpty() && needs.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Hint("Madad still needs permission for SMS, calls or exact location.")
+        Spacer(Modifier.height(6.dp))
+        SkyButton("Allow for madad") { allow.launch((needs + android.Manifest.permission.ACCESS_COARSE_LOCATION).toTypedArray()) }
+    }
+    Label("Medicines")
+    Hint("Say \"Panadol ki dawai subah 8 baje aur raat 9 baje\". I ask again after 15 and 30 minutes until you say \"dawai le li\". This is a reminder only, so follow your doctor's instructions.")
+    for (m in remember(tick) { Medicines.all }) Removable(m.name, m.times.joinToString(", ") { PowerCuts.clock(it) }) {
+        Medicines.remove(m)
+        PlannerAlarms.schedule(ctx)
+        tick++
+    }
+    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Medicine name") }, colors = skyFieldColors())
+    OutlinedTextField(times, { times = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Times, e.g. 8 am and 9 pm") }, colors = skyFieldColors())
+    Spacer(Modifier.height(8.dp))
+    SkyButton("Add medicine") {
+        val at = Medicines.times("at $times").first
+        note = if (name.isBlank() || at.isEmpty()) "Write a name and at least one time." else {
+            Medicines.add(name, at)
+            PlannerAlarms.schedule(ctx)
+            name = ""
+            times = ""
+            tick++
+            "Added for ${at.joinToString(", ") { PowerCuts.clock(it) }}."
+        }
+    }
+    if (note.isNotBlank()) Hint(note)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Extras() {
+    val ctx = LocalContext.current
+    var theme by remember { mutableStateOf(Prefs.theme) }
+    var key by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    Hint("Colours for every Skyla screen.")
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in com.skyla.assistant.ui.theme.Palettes.all) Chip(p.label, theme == p.id) {
+            theme = p.id
+            Prefs.theme = p.id
+            com.skyla.assistant.ui.theme.Palettes.choose(p.id)
+        }
+    }
+    Label("Student mode")
+    Hint("Read a timetable from a photo, and get quizzed aloud from your notes.")
+    Spacer(Modifier.height(6.dp))
+    SkyButton("Open student mode") { ctx.startActivity(android.content.Intent(ctx, StudyActivity::class.java)) }
+    Label("Voice clip")
+    Hint("Make me say anything and share it.")
+    Spacer(Modifier.height(6.dp))
+    SkyButton("Make a clip") { ctx.startActivity(android.content.Intent(ctx, ClipActivity::class.java)) }
+    Label("Cricket scores")
+    Hint(if (Prefs.hasKey(com.skyla.assistant.actions.CareBook.CRICKET)) "Your cricketdata.org key is saved. Say \"cricket score\"." else "Get a free key from cricketdata.org and paste it here. Without it I search the web instead.")
+    OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("cricketdata.org key") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), colors = skyFieldColors())
+    Spacer(Modifier.height(8.dp))
+    SkyButton("Save key") {
+        note = if (key.isNotBlank() && Prefs.saveKey(com.skyla.assistant.actions.CareBook.CRICKET, key.trim())) "Saved." else "I couldn't save that key."
+        key = ""
+    }
+    if (note.isNotBlank()) Hint(note)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -211,6 +327,21 @@ fun DailyLife() {
         for ((id, label) in listOf(true to "Hanafi", false to "Shafi")) Chip(label, hanafi == id) {
             hanafi = id
             Prefs.asrHanafi = id
+            PlannerAlarms.schedule(ctx)
+        }
+    }
+    var fast by remember { mutableStateOf(Prefs.fastingAlarms) }
+    var lead by remember { mutableIntStateOf(Prefs.sehriLead) }
+    ToggleRow("Sehri and iftar alarms", "Rings before sehri ends and tells you when it's iftar. Turn it on for Ramadan or any roza.", fast) {
+        if (it && DayBook.place(ctx) == null) return@ToggleRow
+        fast = it
+        Prefs.fastingAlarms = it
+        PlannerAlarms.schedule(ctx)
+    }
+    if (fast) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (m in listOf(30, 45, 60, 90)) Chip("$m min before", lead == m) {
+            lead = m
+            Prefs.sehriLead = m
             PlannerAlarms.schedule(ctx)
         }
     }

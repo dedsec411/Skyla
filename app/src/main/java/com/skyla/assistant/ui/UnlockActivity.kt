@@ -91,6 +91,12 @@ object LockHud {
 
     @Volatile private var checking = 0
 
+    fun openOwn(ctx: Context, intent: Intent, what: String) {
+        wakeScreen(ctx)
+        val c = intent.component?.className.orEmpty()
+        if (intent.component?.packageName == ctx.packageName && c.endsWith(".MadadActivity")) open(ctx, intent, what)
+    }
+
     private fun open(ctx: Context, intent: Intent, what: String) {
         val started = try {
             (SkylaAccessibilityService.instance ?: ctx).startActivity(intent)
@@ -102,7 +108,7 @@ object LockHud {
         val id = ++checking
         Handler(Looper.getMainLooper()).postDelayed({
             if (id != checking || !UnlockGate.needsUnlock(ctx)) return@postDelayed
-            if (started && current?.get()?.isFinishing == false) SkylaLog.add("LOCK", "$what is up")
+            if (started && (what == "madad screen" || current?.get()?.isFinishing == false)) SkylaLog.add("LOCK", "$what is up")
             else SkylaLog.add("LOCK", "Android blocked the $what (display over apps ${if (android.provider.Settings.canDrawOverlays(ctx)) "on" else "off"}, accessibility ${if (SkylaAccessibilityService.instance != null) "on" else "off"})")
         }, 1500)
     }

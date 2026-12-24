@@ -18,7 +18,11 @@ object CommandParser {
         "wots" to "what's", "whats" to "what's"
     )
 
+    @Volatile var alsoJaan = false
+    private val jaan = Regex("^(?:hey |o |oye |ae )?(?:meri|mary|marry|merry|mere|very|maybe|many|marie) (?:jaan|jan|john|jon|jhon|jaane|jana|don|done)\\b[\\s,.!?]*+(?!ko\\b)", RegexOption.IGNORE_CASE)
+
     fun stripWake(text: String): String {
+        if (alsoJaan) jaan.find(text.trim())?.let { return text.trim().substring(it.range.last + 1).trim() }
         val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return ""
         val norm = words.map { it.lowercase().replace(Regex("[^a-z]"), "") }
@@ -123,6 +127,7 @@ object CommandParser {
             }
         }
         RoutineBook.find(t)?.let { return Cmd.RunRoutine(it) }
+        Modes.parse(t)?.let { return it }
         Desi.parse(t)?.let { return it }
         planner(t)?.let { return it }
         chats(t)?.let { return it }

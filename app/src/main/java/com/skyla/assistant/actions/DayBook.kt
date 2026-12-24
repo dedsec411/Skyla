@@ -127,7 +127,7 @@ object DayBook {
     }
 
     fun alerts(ctx: Context, now: Calendar): List<Planner.Alert> {
-        val out = PowerCuts.alerts(now).toMutableList()
+        val out = (PowerCuts.alerts(now) + CareBook.alerts(ctx, now)).toMutableList()
         if (Prefs.namazAlerts) place(ctx)?.let { (lat, lng) ->
             Namaz.next(lat, lng, now, Prefs.asrHanafi)?.let { out.add(Planner.Alert(it.at, "It's time for ${it.name}.")) }
         }

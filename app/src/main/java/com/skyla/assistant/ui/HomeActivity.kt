@@ -145,9 +145,11 @@ import kotlin.math.sin
 
 class HomeActivity : ComponentActivity() {
     private val libraryOpen = mutableStateOf(false)
+    private val easy = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        easy.value = Prefs.easyMode
         enableEdgeToEdge()
         onBackPressedDispatcher.addCallback(this) {
             if (libraryOpen.value) libraryOpen.value = false
@@ -156,7 +158,12 @@ class HomeActivity : ComponentActivity() {
             SkylaTheme {
                 val packages by AppIndex.changes.collectAsState()
                 val life by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-                if (life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                if (easy.value) {
+                    EasyScreen {
+                        Prefs.easyMode = false
+                        easy.value = false
+                    }
+                } else if (life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                     androidx.compose.runtime.CompositionLocalProvider(com.skyla.assistant.ui.components.LocalHudClock provides com.skyla.assistant.ui.components.rememberHudClock()) {
                         HomeScreen(libraryOpen, packages)
                     }
@@ -170,6 +177,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        easy.value = Prefs.easyMode
         SkylaState.homeVisible = true
         SkylaOverlay.current?.hide()
         com.skyla.assistant.ui.components.HudPace.touched()
@@ -190,6 +198,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        easy.value = Prefs.easyMode
         libraryOpen.value = false
     }
 }

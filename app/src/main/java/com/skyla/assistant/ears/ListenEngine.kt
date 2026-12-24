@@ -65,6 +65,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
     private var kwsStream: OnlineStream? = null
     private var kwsSensitivity = -1f
     private var wakeList = ""
+    private var kwsName = ""
     private var asr: OnlineRecognizer? = null
     private var asrStream: OnlineStream? = null
     private var vad: Vad? = null
@@ -323,7 +324,8 @@ class ListenEngine(context: Context, private val listener: Listener) {
         kwsStream = null
         kws?.release()
         kws = KeywordSpotter(ctx.assets, cfg)
-        wakeList = WakeWords.list(s)
+        wakeList = WakeWords.list(s, Prefs.wakeName)
+        kwsName = Prefs.wakeName
         kwsSensitivity = s
         resetKws = true
     }
@@ -604,7 +606,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         while (preRoll.size > 3) preRoll.removeFirst()
                         continue
                     }
-                    if (Prefs.wakeSensitivity != kwsSensitivity) buildKws()
+                    if (Prefs.wakeSensitivity != kwsSensitivity || Prefs.wakeName != kwsName) buildKws()
                     val k = kws ?: continue
                     if (resetKws || kwsStream == null || gated) {
                         kwsStream?.release()

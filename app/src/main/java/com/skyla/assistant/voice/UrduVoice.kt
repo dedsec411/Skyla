@@ -26,8 +26,10 @@ object UrduVoice {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var starting = false
-    @Volatile var ready = false
-        private set
+    @Volatile private var google = false
+    @Volatile private var bundled = false
+    val own get() = Prefs.urduEngine != "google" && bundled
+    val ready get() = own || google
     @Volatile private var latch: CountDownLatch? = null
 
     fun start(context: Context, then: (() -> Unit)? = null) {
@@ -39,12 +41,15 @@ object UrduVoice {
                     app.assets.open("roman_urdu.tsv").bufferedReader().readText()
                 )
                 UrduSay.mood = Prefs.urduMood
+                bundled = app.assets.list(SkylaVoice.URDU)?.contains("voice.onnx") == true
+                UrduSay.speaksScript = ready && Prefs.replyLang != "english"
+                if (own) main.post { then?.invoke() }
             } catch (t: Throwable) {
                 SkylaLog.error("URDUVOICE", t)
             }
         }, "skyla-urdu-lines").start()
-        main.post {
-            if (ready || starting) {
+        if (Prefs.urduEngine == "google" || !hasOwn(app)) main.post {
+            if (google || starting) {
                 then?.invoke()
                 return@post
             }
@@ -58,6 +63,15 @@ object UrduVoice {
         }
     }
 
+    private fun hasOwn(app: Context) = runCatching { app.assets.list(SkylaVoice.URDU)?.contains("voice.onnx") == true }.getOrDefault(false)
+
+    fun chooseEngine(context: Context, id: String, then: () -> Unit) {
+        Prefs.urduEngine = id
+        UrduSay.speaksScript = ready && Prefs.replyLang != "english"
+        UrduSay.forget()
+        start(context, then)
+    }
+
     private fun installed(v: Voice) = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
 
     fun voices(): List<Voice> = runCatching {
@@ -69,11 +83,11 @@ object UrduVoice {
         val t = tts ?: return
         val state = runCatching { t.setLanguage(urdu) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
         val list = voices()
-        ready = state >= TextToSpeech.LANG_AVAILABLE && list.isNotEmpty()
+        google = state >= TextToSpeech.LANG_AVAILABLE && list.isNotEmpty()
         val chosen = list.firstOrNull { it.name == Prefs.urduVoice } ?: list.firstOrNull()
-        if (ready && chosen != null) runCatching { t.voice = chosen }
+        if (google && chosen != null) runCatching { t.voice = chosen }
         UrduSay.speaksScript = ready && Prefs.replyLang != "english"
-        SkylaLog.add("URDUVOICE", if (ready) "ready, ${list.size} voices" else "Urdu voice is not on this phone yet")
+        SkylaLog.add("URDUVOICE", if (google) "ready, ${list.size} voices" else "Urdu voice is not on this phone yet")
     }
 
     fun installIntent(): Intent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(ENGINE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

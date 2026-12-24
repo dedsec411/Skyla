@@ -98,15 +98,18 @@ fun hudClock(): androidx.compose.runtime.State<Long> = LocalHudClock.current ?: 
 
 private object Backdrop {
     private var image: ImageBitmap? = null
+    private var made = ""
 
     fun of(w: Int, h: Int, density: androidx.compose.ui.unit.Density): ImageBitmap {
-        image?.let { if (it.width == w && it.height == h) return it }
+        val look = com.skyla.assistant.ui.theme.Palettes.now.id
+        image?.let { if (it.width == w && it.height == h && made == look) return it }
+        made = look
         val out = ImageBitmap(w, h)
         val size = Size(w.toFloat(), h.toFloat())
         androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
             density, androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(out), size
         ) {
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF06101E), Sky.Bg, Sky.BgDeep)))
+            drawRect(Brush.verticalGradient(listOf(Sky.Panel.copy(alpha = 0.6f), Sky.Bg, Sky.BgDeep)))
             drawRect(
                 Brush.radialGradient(
                     listOf(Sky.Violet.copy(alpha = 0.22f), Sky.Cyan.copy(alpha = 0.06f), Color.Transparent),
@@ -191,6 +194,7 @@ fun CoreOrb(mode: Mode, modifier: Modifier = Modifier, size: Dp = 240.dp, launch
             reactor, null,
             Modifier.fillMaxSize(0.95f).align(Alignment.Center),
             alpha = if (sleeping) 0.55f else 1f,
+            colorFilter = remember(com.skyla.assistant.ui.theme.Palettes.now) { turned(com.skyla.assistant.ui.theme.Palettes.now.turn) },
             filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium
         )
         androidx.compose.foundation.layout.Spacer(
@@ -229,6 +233,19 @@ fun CoreOrb(mode: Mode, modifier: Modifier = Modifier, size: Dp = 240.dp, launch
             }
         }
     }
+}
+
+private fun turned(degrees: Float): androidx.compose.ui.graphics.ColorFilter? {
+    if (degrees == 0f) return null
+    val a = Math.toRadians(degrees.toDouble())
+    val c = kotlin.math.cos(a).toFloat()
+    val s = kotlin.math.sin(a).toFloat()
+    return androidx.compose.ui.graphics.ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+        0.213f + c * 0.787f - s * 0.213f, 0.715f - c * 0.715f - s * 0.715f, 0.072f - c * 0.072f + s * 0.928f, 0f, 0f,
+        0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f, 0f, 0f,
+        0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f
+    )))
 }
 
 val hudMatrix: ColorMatrix by lazy {

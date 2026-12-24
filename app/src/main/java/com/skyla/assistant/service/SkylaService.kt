@@ -57,6 +57,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         const val ACTION_TOGGLE_WAKE = "com.skyla.TOGGLE_WAKE"
         const val ACTION_SAY = "com.skyla.SAY"
         const val ACTION_ASK = "com.skyla.ASK"
+        const val ACTION_CARE = "com.skyla.CARE"
         const val ACTION_CHAT = "com.skyla.CHAT"
         const val ACTION_TEACH = "com.skyla.TEACH"
         const val ACTION_TEXT = "com.skyla.TEXT"
@@ -195,7 +196,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         engine.start()
         com.skyla.assistant.actions.PlannerAlarms.schedule(this)
         SkylaVoice.warmUp(this)
-        handler.postDelayed({ SkylaVoice.prewarm(this, Persona.instant) }, 12_000)
+        handler.postDelayed({ if (Prefs.replyLang != "urdu") SkylaVoice.prewarm(this, Persona.instant) }, 12_000)
         overlay = SkylaOverlay(this, lifecycleScope)
         try {
             tone = ToneGenerator(AudioManager.STREAM_MUSIC, 45)
@@ -220,7 +221,10 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         super.onTrimMemory(level)
         val memory = android.app.ActivityManager.MemoryInfo()
         getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
-        if (running && (memory.lowMemory || memory.availMem in 1..350_000_000L)) engine.freeMemory()
+        if (running && (memory.lowMemory || memory.availMem in 1..350_000_000L)) {
+            engine.freeMemory()
+            SkylaVoice.rest()
+        }
     }
 
     private fun goForeground(): Boolean {
@@ -305,6 +309,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 refreshNotification()
                 if (isIdleMode()) goIdle()
             }
+            ACTION_CARE -> if (!inCall() && isIdleMode()) intent.getStringExtra(EXTRA_TEXT)?.let { speakOnly(it) }
             ACTION_SAY -> if (!UnlockGate.needsUnlock(this) && !Brain.hasPending()) {
                 intent.getStringExtra(EXTRA_TEXT)?.let { speakOnly(it) }
             }
@@ -808,9 +813,9 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
     }
 
     private fun announce(key: String, tries: Int) {
-        if (Prefs.announceChats == "off" || VoiceEnrollment.active) return
+        if ((Prefs.announceChats == "off" && !Prefs.bikeMode) || VoiceEnrollment.active) return
         val private = privateAudio()
-        if (Prefs.announceChats == "headphones" && !private) return
+        if (Prefs.announceChats == "headphones" && !private && !Prefs.bikeMode) return
         if (inCall() || !isIdleMode() || inConvo) {
             if (tries < 12) handler.postDelayed({ announce(key, tries + 1) }, 5000)
             return

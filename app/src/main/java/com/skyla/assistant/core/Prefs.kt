@@ -12,8 +12,12 @@ object Prefs {
         com.skyla.assistant.brain.Planner.load(str("planner", "")) { putStr("planner", it) }
         com.skyla.assistant.brain.Khata.load(str("khata", "")) { putStr("khata", it) }
         com.skyla.assistant.brain.PowerCuts.load(str("power_cuts", "")) { putStr("power_cuts", it) }
+        com.skyla.assistant.brain.Medicines.load(str("medicines", "")) { putStr("medicines", it) }
+        com.skyla.assistant.brain.Madad.load(str("madad", "")) { putStr("madad", it) }
         com.skyla.assistant.brain.RoutineBook.load(str("routines", "")) { putStr("routines", it) }
         com.skyla.assistant.brain.NameBook.load(str("name_book", "")) { putStr("name_book", it) }
+        com.skyla.assistant.ui.theme.Palettes.choose(theme)
+        com.skyla.assistant.brain.CommandParser.alsoJaan = wakeName == "jaan"
         kotlin.concurrent.thread(name = "skyla-key-migration") {
             ProviderKeys.migrate(sp, originalEndpoint)
         }
@@ -81,6 +85,10 @@ object Prefs {
         get() = str("urdu_voice", "")
         set(v) = putStr("urdu_voice", v)
 
+    var urduEngine: String
+        get() = str("urdu_engine", "skyla")
+        set(v) = putStr("urdu_engine", v)
+
     var urduMood: String
         get() = str("urdu_mood", "")
         set(v) = putStr("urdu_mood", v)
@@ -92,6 +100,41 @@ object Prefs {
     var namazAlerts: Boolean
         get() = bool("namaz_alerts", false)
         set(v) = putBool("namaz_alerts", v)
+
+    var fastingAlarms: Boolean
+        get() = bool("fasting_alarms", false)
+        set(v) = putBool("fasting_alarms", v)
+
+    var sehriLead: Int
+        get() = sp.getInt("sehri_lead", 45)
+        set(v) = sp.edit().putInt("sehri_lead", v.coerceIn(15, 150)).apply()
+
+    var easyMode: Boolean
+        get() = bool("easy_mode", false)
+        set(v) = putBool("easy_mode", v)
+
+    var bikeMode: Boolean
+        get() = bool("bike_mode", false)
+        set(v) = putBool("bike_mode", v)
+
+    var studyNotes: String
+        get() = str("study_notes", "")
+        set(v) = putStr("study_notes", v)
+
+    var studyCards: String
+        get() = str("study_cards", "[]")
+        set(v) = putStr("study_cards", v)
+
+    var theme: String
+        get() = str("theme", "arc")
+        set(v) = putStr("theme", v)
+
+    var wakeName: String
+        get() = str("wake_name", "skyla")
+        set(v) {
+            putStr("wake_name", v)
+            com.skyla.assistant.brain.CommandParser.alsoJaan = v == "jaan"
+        }
 
     var asrHanafi: Boolean
         get() = bool("asr_hanafi", true)

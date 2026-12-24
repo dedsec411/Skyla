@@ -295,6 +295,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                     SkylaService.send(ctx, SkylaService.ACTION_REFRESH)
                 }
                 Spacer(Modifier.height(6.dp))
+                var also by remember { mutableStateOf(Prefs.wakeName) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Skyla", also != "jaan") { also = "skyla"; Prefs.wakeName = "skyla" }
+                    Chip("Skyla or Meri Jaan", also == "jaan") { also = "jaan"; Prefs.wakeName = "jaan" }
+                }
+                Spacer(Modifier.height(6.dp))
                 Text("Sensitivity", fontFamily = Sky.Rajdhani, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Sky.Text)
                 Slider(
                     sens, { sens = it }, onValueChangeFinished = { Prefs.wakeSensitivity = sens },
@@ -320,6 +326,10 @@ fun SettingsScreen(onBack: () -> Unit) {
             Section("URDU REPLIES") { UrduTalk() }
 
             Section("DAILY LIFE") { DailyLife() }
+
+            Section("AMMI ABBU MODE") { CareSettings() }
+
+            Section("THEMES AND EXTRAS") { Extras() }
 
             Section("ROUTINES") { RoutineMaker() }
 

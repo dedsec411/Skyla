@@ -30,6 +30,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.sqrt
 
 object SkylaVoice {
+    const val URDU = "models/urdu_voice"
+    private var urdu: OfflineTts? = null
+    private var urduFailed = false
+
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "skyla-voice").apply { priority = Thread.MAX_PRIORITY - 1 } }
     private val main = Handler(Looper.getMainLooper())
     private var tts: OfflineTts? = null
@@ -101,9 +105,12 @@ object SkylaVoice {
 
     fun warmUp(context: Context) {
         val app = context.applicationContext
-        exec.execute { ensureLoaded(app) }
-        main.post { ensureAndroidTts(app) }
         UrduVoice.start(app)
+        exec.execute {
+            if (Prefs.replyLang != "urdu") ensureLoaded(app)
+            if (Prefs.urduEngine != "google" && Prefs.replyLang != "english" && (Prefs.replyLang == "urdu" || Prefs.lastUrdu)) urduEngine(app)
+        }
+        main.post { ensureAndroidTts(app) }
     }
 
     fun reload(context: Context) {
@@ -113,6 +120,65 @@ object SkylaVoice {
             tts = null
             loadedId = null
             ensureLoaded(app)
+        }
+    }
+
+    private fun urduEngine(context: Context): OfflineTts? {
+        urdu?.let { return it }
+        if (urduFailed) return null
+        return try {
+            OfflineTts(context.assets, OfflineTtsConfig(
+                model = OfflineTtsModelConfig(
+                    vits = OfflineTtsVitsModelConfig(model = "$URDU/voice.onnx", tokens = "$URDU/tokens.txt", dataDir = espeakDir(context), noiseScale = 0.6f, noiseScaleW = 0.7f),
+                    numThreads = ttsThreads
+                ),
+                maxNumSentences = 1
+            )).also { urdu = it }
+        } catch (t: Throwable) {
+            urduFailed = true
+            com.skyla.assistant.core.SkylaLog.error("URDUVOICE", t)
+            null
+        }
+    }
+
+    private fun speakScript(context: Context, script: String): Boolean {
+        if (UrduVoice.own) urduEngine(context)?.let { return speakNeural(cleanForSpeech(com.skyla.assistant.brain.UrduSay.sound(script)), it, 1f) }
+        var ok = true
+        for (piece in script.split(" ").chunked(120) { it.joinToString(" ") }) if (!halted()) ok = UrduVoice.speak(cleanForSpeech(piece), ::halted) && ok
+        return ok
+    }
+
+    fun rest() {
+        exec.execute {
+            if (speaking) return@execute
+            if (UrduVoice.wanted()) {
+                tts?.release()
+                tts = null
+                loadedId = null
+            } else {
+                urdu?.release()
+                urdu = null
+            }
+        }
+    }
+
+    fun record(context: Context, script: String, done: (ShortArray?, Int) -> Unit) {
+        val app = context.applicationContext
+        exec.execute {
+            val e = urduEngine(app)
+            val pcm = e?.let { x ->
+                runCatching {
+                    val parts = splitSentences(cleanForSpeech(com.skyla.assistant.brain.UrduSay.sound(script)), false).map { toPcm(x.generate(it, 0, Prefs.voiceSpeed.coerceIn(0.7f, 1.6f)).samples, x.sampleRate()) }
+                    val all = ShortArray(parts.sumOf { it.size })
+                    var at = 0
+                    for (p in parts) {
+                        p.copyInto(all, at)
+                        at += p.size
+                    }
+                    all
+                }.getOrNull()
+            }
+            main.post { done(pcm, e?.sampleRate() ?: 22050) }
         }
     }
 
@@ -127,7 +193,7 @@ object SkylaVoice {
             stopFlag = false
             speaking = true
             val focus = requestFocus(app)
-            for (piece in script.split(" ").chunked(120) { it.joinToString(" ") }) if (!halted()) UrduVoice.speak(cleanForSpeech(piece), ::halted)
+            speakScript(app, script)
             abandonFocus(app, focus)
             SkylaState.level(0f)
             speaking = false
@@ -159,10 +225,10 @@ object SkylaVoice {
             var ok = false
             try {
                 UrduVoice.line(text)?.let {
-                    com.skyla.assistant.core.SkylaLog.add("TIMING", "urdu voice started after ${System.currentTimeMillis() - speakCalledAt} ms")
-                    ok = UrduVoice.speak(cleanForSpeech(it.script), ::halted)
+                    if (!UrduVoice.own) com.skyla.assistant.core.SkylaLog.add("TIMING", "urdu voice started after ${System.currentTimeMillis() - speakCalledAt} ms")
+                    ok = speakScript(app, it.script)
                 }
-                if (!ok && !halted() && ensureLoaded(app)) ok = speakNeural(clean)
+                if (!ok && !halted() && ensureLoaded(app)) ok = speakNeural(clean, tts, Prefs.voicePitch.coerceIn(0.8f, 1.4f))
             } catch (_: Throwable) {
                 ok = false
             }
@@ -198,7 +264,7 @@ object SkylaVoice {
 
     private fun espeakDir(context: Context): String {
         val target = File(context.filesDir, "espeak-ng-data")
-        val marker = File(target, ".skyla_v1")
+        val marker = File(target, ".skyla_v2")
         if (!marker.exists()) {
             copyAssetDir(context, "models/espeak-ng-data", target)
             marker.writeText("ok")
@@ -266,11 +332,11 @@ object SkylaVoice {
     }
 
     private fun splitSentences(text: String, quickStart: Boolean = true): List<String> {
-        val parts = text.split(Regex("(?<=[.!?;:])\\s+|\\n+")).map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = text.split(Regex("(?<=[.!?;:۔؟])\\s+|\\n+")).map { it.trim() }.filter { it.isNotEmpty() }
         val out = mutableListOf<String>()
         val first = if (quickStart) parts.firstOrNull() else null
         if (first != null && first.length > 40) {
-            val comma = first.indexOf(',', 10)
+            val comma = first.indexOfAny(charArrayOf(',', '،'), 10)
             if (comma in 10..70 && first.length - comma > 12) {
                 val head = first.substring(0, comma + 1).trim()
                 val tail = first.substring(comma + 1).trim()
@@ -281,7 +347,7 @@ object SkylaVoice {
             if (p.length <= 220) out.add(p) else {
                 var rest = p
                 while (rest.length > 220) {
-                    val cut = rest.lastIndexOf(',', 200).takeIf { it > 60 } ?: rest.lastIndexOf(' ', 200).takeIf { it > 60 } ?: 200
+                    val cut = maxOf(rest.lastIndexOf(',', 200), rest.lastIndexOf('،', 200)).takeIf { it > 60 } ?: rest.lastIndexOf(' ', 200).takeIf { it > 60 } ?: 200
                     out.add(rest.substring(0, cut + 1).trim())
                     rest = rest.substring(cut + 1).trim()
                 }
@@ -291,8 +357,8 @@ object SkylaVoice {
         return out
     }
 
-    private fun speakNeural(text: String): Boolean {
-        val engine = tts ?: return false
+    private fun speakNeural(text: String, from: OfflineTts?, pitch: Float): Boolean {
+        val engine = from ?: return false
         val sr = engine.sampleRate()
         val device = ArmourAudio.output
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -316,7 +382,7 @@ object SkylaVoice {
         track = at
         if (device != null) runCatching { at.setPreferredDevice(device) }
         try {
-            at.playbackParams = PlaybackParams().setPitch(Prefs.voicePitch.coerceIn(0.8f, 1.4f)).setSpeed(1.0f)
+            at.playbackParams = PlaybackParams().setPitch(pitch).setSpeed(1.0f)
         } catch (_: Throwable) {
         }
         val queue = LinkedBlockingQueue<ShortArray>()

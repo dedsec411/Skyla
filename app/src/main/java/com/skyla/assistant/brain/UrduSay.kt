@@ -207,7 +207,7 @@ object UrduSay {
         'g' -> group(value)
         'k' -> Line(value, script(value))
         's' -> when (value) { "yesterday" -> "Kal"; "this week" -> "Is hafte"; "this month" -> "Is mahine"; else -> "Aaj" }.let { Line(it, script(it)) }
-        'p' -> whens(value).let { Line(it, script(it)) }
+        'p' -> whens(value).replace(", and ", ", aur ").replace(" and ", " aur ").let { Line(it, script(it)) }
         'm', 'q', 'j' -> talk(value)
         'x' -> Line(value, name(value))
         else -> Line(value, value)
@@ -302,6 +302,41 @@ object UrduSay {
     @Volatile var speaksScript = false
 
     fun reads(text: String) = speaksScript && text.count { it in '\u0600'..'\u06FF' } * 2 > text.count { it.isLetter() }
+
+    private val letters = "اے بی سی ڈی ای ایف جی ایچ آئی جے کے ایل ایم این او پی کیو آر ایس ٹی یو وی ڈبلیو ایکس وائی زیڈ".split(" ")
+    private val pairs = listOf("sh" to "ش", "ch" to "چ", "kh" to "خ", "gh" to "غ", "ph" to "ف", "th" to "تھ", "ee" to "ی", "oo" to "و", "ai" to "ی", "au" to "و", "ck" to "ک", "qu" to "کو")
+    private val single = mapOf('a' to "ا", 'b' to "ب", 'c' to "ک", 'd' to "ڈ", 'e' to "ی", 'f' to "ف", 'g' to "گ", 'h' to "ہ", 'i' to "ی", 'j' to "ج", 'k' to "ک", 'l' to "ل", 'm' to "م", 'n' to "ن", 'o' to "و", 'p' to "پ", 'q' to "ق", 'r' to "ر", 's' to "س", 't' to "ٹ", 'u' to "و", 'v' to "و", 'w' to "و", 'x' to "کس", 'y' to "ی", 'z' to "ز")
+
+    fun sound(script: String): String = Regex("[A-Za-z][A-Za-z']*").replace(script) { m ->
+        val w = m.value.replace("'", "")
+        when {
+            w.length <= 4 && w == w.uppercase() || w.length == 1 -> w.uppercase().map { letters[it - 'A'] }.joinToString(" ")
+            else -> exact[w.lowercase()] ?: words[key(w)] ?: spell(w.lowercase())
+        }
+    }
+
+    private fun spell(w: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < w.length) {
+            val two = pairs.firstOrNull { w.startsWith(it.first, i) }
+            if (two != null) {
+                if (i == 0 && two.first in setOf("ee", "oo", "ai", "au")) out.append("ا")
+                out.append(two.second)
+                i += 2
+                continue
+            }
+            val c = w[i]
+            if (i == 0 && c in "eiou") out.append("ا")
+            if (i > 0 && w[i - 1] == c || i > 0 && c == 'e' && i == w.length - 1 || i in 1 until w.length - 1 && c in "aeiu" && w.length > 5 && out.lastOrNull() !in setOf('ا', 'ی', 'و') && i % 2 == 0) {
+                i++
+                continue
+            }
+            if (c != 'a' || i == 0 || i == w.length - 1 || w.length <= 5) out.append(single[c].orEmpty())
+            i++
+        }
+        return out.toString()
+    }
 
     fun forget() = synchronized(made) { made.clear() }
 

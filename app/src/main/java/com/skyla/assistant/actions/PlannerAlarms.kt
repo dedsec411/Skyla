@@ -15,6 +15,7 @@ import com.skyla.assistant.R
 import com.skyla.assistant.brain.Planner
 import com.skyla.assistant.core.Notifs
 import com.skyla.assistant.core.Prefs
+import com.skyla.assistant.service.SkylaService
 import com.skyla.assistant.ui.HomeActivity
 import java.util.Calendar
 
@@ -49,21 +50,41 @@ object PlannerAlarms {
 
 class PlannerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val text = intent.getStringExtra("text").orEmpty().lines().joinToString("\n") { com.skyla.assistant.voice.UrduVoice.show(it) }
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (intent.action == TAKEN) {
+            com.skyla.assistant.brain.Medicines.take(Calendar.getInstance())
+            nm?.cancel(MEDICINE)
+            PlannerAlarms.schedule(context)
+            return
+        }
+        val raw = intent.getStringExtra("text").orEmpty()
+        val text = raw.lines().joinToString("\n") { com.skyla.assistant.voice.UrduVoice.show(it) }
         val may = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val medicine = raw.lines().any { it.startsWith("Medicine time") || it.startsWith("Did you take") }
+        val wake = raw.lines().any { it.startsWith("Wake up for sehri") }
         if (text.isNotBlank() && may) {
             val open = PendingIntent.getActivity(context, 0, Intent(context, HomeActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val n = NotificationCompat.Builder(context, Notifs.CH_REMIND)
+            val n = NotificationCompat.Builder(context, if (wake) Notifs.CH_WAKE else Notifs.CH_REMIND)
                 .setSmallIcon(R.drawable.ic_skyla_core)
                 .setContentTitle(text.lineSequence().first())
                 .setContentText(text.lineSequence().drop(1).joinToString(" "))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setCategory(if (wake) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .setContentIntent(open)
-                .build()
-            context.getSystemService(NotificationManager::class.java)?.notify((System.currentTimeMillis() % 1_000_000L).toInt() + 100_000, n)
+            if (medicine) n.addAction(0, "Le li ✓", PendingIntent.getBroadcast(context, MEDICINE, Intent(context, PlannerReceiver::class.java).setAction(TAKEN), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            if (wake) n.setTimeoutAfter(4 * 60_000L)
+            val built = n.build()
+            if (wake) built.flags = built.flags or android.app.Notification.FLAG_INSISTENT
+            nm?.notify(if (medicine) MEDICINE else (System.currentTimeMillis() % 1_000_000L).toInt() + 100_000, built)
         }
+        if (SkylaService.running && (medicine && (Prefs.easyMode || !com.skyla.assistant.ui.UnlockGate.needsUnlock(context)) || raw.lines().any { it.startsWith("Sehri ends") || it.startsWith("It's iftar") }))
+            SkylaService.send(context, SkylaService.ACTION_CARE, raw.replace("\n", " "))
         PlannerAlarms.schedule(context)
+    }
+
+    companion object {
+        private const val TAKEN = "com.skyla.MEDICINE_TAKEN"
+        private const val MEDICINE = 77_002
     }
 }

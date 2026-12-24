@@ -11,6 +11,7 @@ import com.skyla.assistant.R
 object Notifs {
     const val CH_LISTEN = "skyla_listen"
     const val CH_REMIND = "skyla_remind"
+    const val CH_WAKE = "skyla_wake"
     const val ID_SERVICE = 7001
     private const val ID_ASLEEP = 7002
 
@@ -44,5 +45,16 @@ object Notifs {
         }
         nm.createNotificationChannel(listen)
         nm.createNotificationChannel(remind)
+        nm.createNotificationChannel(NotificationChannel(CH_WAKE, "Sehri alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Rings to wake you for sehri"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 700, 400, 700, 400, 700)
+            setBypassDnd(true)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            setSound(
+                android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            )
+        })
     }
 }
