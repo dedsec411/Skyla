@@ -1,3 +1,7 @@
+## What's new in 2.3.0 (build 21)
+
+- The Urdu ear takes about 40 percent less time for the same sentence, measured on a PC. One convolution near its input used 45 percent of the time, so it was split into two small ones. Accuracy held: 89.7 percent on hidden synthetic voices (was 89.5), 80.0 percent on real Pakistani speakers (was 79.2) and 71 of the owner's 74 takes (was 70).
+
 ## What's new in 2.2.0 (build 20)
 
 - Wake word: it now knows 16 ways of saying Skyla, including how Urdu and Hindi speakers say it. On 138 clips of synthetic Pakistani and Indian voices it caught 111, against 74 before, with no false triggers on 60 recorded commands.

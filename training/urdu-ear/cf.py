@@ -29,11 +29,11 @@ class Layer(nn.Module):
     def forward(s,x,pe,m,p):
         x=x+.5*s.feed_forward1(s.norm_feed_forward1(x),p); x=x+s.self_attn(s.norm_self_att(x),pe,m,p); x=x+s.conv(s.norm_conv(x),m,p); x=x+.5*s.feed_forward2(s.norm_feed_forward2(x),p); return s.norm_out(x)
 class Conf(nn.Module):
-    def __init__(s,d=512,n=17,voc=257):
-        super().__init__(); s.c0=nn.Conv2d(1,d,3,2,1); s.c2=nn.Conv2d(d,d,3,2,1); s.out=nn.Linear(d*20,d); s.layers=nn.ModuleList([Layer(d) for _ in range(n)]); s.head=nn.Linear(d,voc); s.d=d; s.p=0.05; s.ld=0.0
+    def __init__(s,d=512,n=17,voc=257,rank=0):
+        super().__init__(); s.c0=nn.Conv2d(1,d,3,2,1); s.c2=nn.Conv2d(d,d,3,2,1) if not rank else None; s.c2a=nn.Conv2d(d,rank,3,2,1,bias=False) if rank else None; s.c2b=nn.Conv2d(rank,d,1) if rank else None; s.out=nn.Linear(d*20,d); s.layers=nn.ModuleList([Layer(d) for _ in range(n)]); s.head=nn.Linear(d,voc); s.d=d; s.p=0.05; s.ld=0.0
         pos=torch.arange(3000-1,-3000,-1.0)[:,None]; dv=torch.exp(torch.arange(0,d,2.0)*-(math.log(10000.0)/d)); pe=torch.zeros(5999,d); pe[:,0::2]=torch.sin(pos*dv); pe[:,1::2]=torch.cos(pos*dv); s.register_buffer('pe',pe,persistent=False)
     def enc(s,x,xl=None):
-        x=F.relu(s.c0(x[:,None])); x=F.relu(s.c2(x)); B,C,T,Q=x.shape; x=s.out(x.transpose(1,2).reshape(B,T,C*Q))*math.sqrt(s.d); mask=None
+        x=F.relu(s.c0(x[:,None])); x=F.relu(s.c2(x) if s.c2 is not None else s.c2b(s.c2a(x))); B,C,T,Q=x.shape; x=s.out(x.transpose(1,2).reshape(B,T,C*Q))*math.sqrt(s.d); mask=None
         if xl is not None: xl=torch.div(torch.div(xl+1,2,rounding_mode='floor')+1,2,rounding_mode='floor'); mask=torch.arange(T)[None]>=xl[:,None]
         x=F.dropout(x,s.p,s.training); pe=s.pe[2999-(T-1):2999+T][None]
         for l in s.layers:

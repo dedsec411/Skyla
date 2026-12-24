@@ -4,7 +4,7 @@ class W(nn.Module):
     def __init__(s,m): super().__init__(); s.m=m
     def forward(s,x,l): y,_=s.m(x.transpose(1,2)); return y+0*l.float().sum()
 def go(src,dst,keep=None):
-    m=Conf(); m.load_state_dict(torch.load(src,weights_only=True)); m.eval()
+    m=Conf(rank=64); m.load_state_dict(torch.load(src,weights_only=True)); m.eval()
     if keep: m.layers=nn.ModuleList([m.layers[i] for i in keep])
     torch.onnx.export(W(m),(torch.randn(1,80,331),torch.tensor([331])),dst+'.fp32.onnx',input_names=['audio_signal','length'],output_names=['logprobs'],dynamic_axes={'audio_signal':{0:'B',2:'T'},'length':{0:'B'},'logprobs':{0:'B',1:'N'}},opset_version=17,dynamo=False)
     quantize_dynamic(dst+'.fp32.onnx',dst,weight_type=QuantType.QInt8,op_types_to_quantize=['MatMul'],per_channel=False)
