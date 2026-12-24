@@ -32,6 +32,8 @@ object Devanagari {
 
     fun roman(text: String): String = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { w -> words[key(w)] ?: spell(w) }.let { repair(it) }
 
+    fun plain(text: String): String = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { w -> words[key(w)] ?: spell(w) }
+
     fun repair(roman: String): String {
         var t = " $roman "
         for ((a, b) in glued) t = t.replace(" $a ", " $b ")

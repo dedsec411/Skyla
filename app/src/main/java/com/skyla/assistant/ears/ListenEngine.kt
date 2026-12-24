@@ -94,7 +94,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
 
     fun heardSpeech(): Boolean = cmdHeard
 
-    private val urduEar = UrduEar(ctx)
+    private val urduEar = UrduEar.of(ctx)
     private val urduWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "skyla-urdu").apply { isDaemon = true } }
     private val said = ArrayList<FloatArray>()
     private var saidSize = 0

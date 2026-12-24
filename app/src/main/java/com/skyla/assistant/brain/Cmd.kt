@@ -58,6 +58,10 @@ sealed class Cmd {
     data class ReadChats(val who: String?) : Cmd()
     data class ReplyChat(val who: String?, val body: String?) : Cmd()
     data class TeachName(val who: String?) : Cmd()
+    data class Namaz(val what: String) : Cmd()
+    data class Udhaar(val op: String, val who: String = "", val amount: Int = 0) : Cmd()
+    data class Spend(val op: String, val what: String, val amount: Int = 0) : Cmd()
+    data class PowerCut(val op: String, val from: Int = 0, val to: Int = 0) : Cmd()
     object Cancel : Cmd()
 
     val conversational: Boolean

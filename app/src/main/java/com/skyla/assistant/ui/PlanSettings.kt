@@ -24,13 +24,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.skyla.assistant.actions.Actions
+import com.skyla.assistant.actions.DayBook
 import com.skyla.assistant.actions.PlannerAlarms
+import com.skyla.assistant.brain.Khata
 import com.skyla.assistant.brain.Planner
+import com.skyla.assistant.brain.PowerCuts
 import com.skyla.assistant.brain.RoutineBook
 import com.skyla.assistant.core.Prefs
 import com.skyla.assistant.service.SkylaService
 import com.skyla.assistant.ui.theme.Sky
+import com.skyla.assistant.voice.SkylaVoice
+import com.skyla.assistant.voice.UrduVoice
 import java.util.Calendar
 
 @Composable
@@ -138,6 +145,93 @@ fun RoutineMaker() {
     ToggleRow("Morning briefing by itself", "Speaks the briefing the first time you unlock between 5 and 11 am.", brief) {
         brief = it
         Prefs.autoBrief = it
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UrduTalk() {
+    val ctx = LocalContext.current
+    var lang by remember { mutableStateOf(Prefs.replyLang) }
+    var mood by remember { mutableStateOf(Prefs.urduMood) }
+    var chosen by remember { mutableStateOf(Prefs.urduVoice) }
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { UrduVoice.start(ctx) { UrduVoice.refresh(); tick++ } }
+    Hint("Auto: speak Urdu and I answer in Urdu, speak English and I answer in English.")
+    Spacer(Modifier.height(8.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((id, label) in listOf("auto" to "Auto", "urdu" to "Urdu", "english" to "English")) Chip(label, lang == id) {
+            lang = id
+            UrduVoice.chooseLanguage(id)
+        }
+    }
+    Label("Mood in Urdu")
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((id, label) in listOf("" to "Polite", "funny" to "Funny", "ammi" to "Strict ammi")) Chip(label, mood == id) {
+            mood = id
+            UrduVoice.chooseMood(id)
+        }
+    }
+    Label("Urdu voice")
+    val voices = remember(tick) { UrduVoice.voices() }
+    if (voices.isEmpty()) {
+        Hint("Your phone doesn't have an Urdu voice yet. Get Google's free one, choose Urdu (Pakistan), then come back here. Until then I answer in English.")
+        Spacer(Modifier.height(8.dp))
+        SkyButton("Get the Urdu voice") {
+            if (runCatching { ctx.startActivity(UrduVoice.installIntent()) }.isFailure) runCatching { ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS")) }
+        }
+    } else FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        voices.forEachIndexed { i, v ->
+            Chip("Voice ${i + 1}", v.name == chosen || chosen.isBlank() && i == 0) {
+                chosen = v.name
+                UrduVoice.choose(v.name)
+                SkylaVoice.speakUrdu(ctx, "سلام! میں سکائلہ ہوں۔ کیا حال ہے؟")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DailyLife() {
+    val ctx = LocalContext.current
+    var alerts by remember { mutableStateOf(Prefs.namazAlerts) }
+    var hanafi by remember { mutableStateOf(Prefs.asrHanafi) }
+    var tick by remember { mutableIntStateOf(0) }
+    Hint("Prayer times are worked out on the phone for your home city. They can differ from your mosque by a few minutes.")
+    ToggleRow("Prayer alerts", "A notification at Fajr, Zuhr, Asr, Maghrib and Isha.", alerts) {
+        if (it && DayBook.place(ctx) == null) return@ToggleRow
+        alerts = it
+        Prefs.namazAlerts = it
+        PlannerAlarms.schedule(ctx)
+    }
+    if (DayBook.place(ctx) == null) Hint("Set your home city under About you first.")
+    Label("Asr time")
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((id, label) in listOf(true to "Hanafi", false to "Shafi")) Chip(label, hanafi == id) {
+            hanafi = id
+            Prefs.asrHanafi = id
+            PlannerAlarms.schedule(ctx)
+        }
+    }
+    Label("Udhaar")
+    val open = remember(tick) { Khata.open() }
+    if (open.isEmpty()) Hint("Say \"Ali ko 500 udhaar diye\" or \"udhaar batao\".")
+    for ((who, sum) in open) Removable(who, if (sum > 0) "owes you $sum rupees" else "you owe ${-sum} rupees") {
+        Khata.clear(who)
+        tick++
+    }
+    Label("Kharcha this month")
+    val spent = remember(tick) { Khata.since("month") }
+    Hint(if (spent.isEmpty()) "Say \"kharcha likho 250 chai\"." else "${spent.sumOf { it.amount }} rupees in ${spent.size} entries.")
+    for (s in spent.takeLast(3).reversed()) Hint("${s.amount}  ·  ${s.what}")
+    Label("Load shedding")
+    val cuts = remember(tick) { PowerCuts.cuts }
+    if (cuts.isEmpty()) Hint("Say \"bijli do baje se chaar baje tak jati hai\". I warn you 15 minutes before.")
+    for (c in cuts) Removable("${PowerCuts.clock(c.from)} to ${PowerCuts.clock(c.to)}", "every day") {
+        PowerCuts.remove(c)
+        PlannerAlarms.schedule(ctx)
+        tick++
     }
 }
 

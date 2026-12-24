@@ -4,6 +4,7 @@ package com.skyla.assistant.brain
 object CommandPolicy {
     fun allowedWhileLocked(cmd: Cmd?): Boolean = when (cmd) {
         Cmd.Cancel, is Cmd.Calculate, is Cmd.Flashlight -> true
+        is Cmd.Namaz -> !cmd.what.startsWith("alerts")
         is Cmd.Weather -> !cmd.place.isNullOrBlank()
         is Cmd.Status -> cmd.what in setOf("time", "date", "battery", "network")
         is Cmd.Control -> cmd.what in setOf("quiet", "wake_off")

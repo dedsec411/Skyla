@@ -96,6 +96,22 @@
             android:theme="@style/Theme.Skyla" />
 
         <activity
+            android:name=".ui.VoiceNoteActivity"
+            android:exported="true"
+            android:label="Skyla: read voice note"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Skyla">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".ui.VoiceLabActivity"
             android:exported="false"
             android:screenOrientation="portrait"

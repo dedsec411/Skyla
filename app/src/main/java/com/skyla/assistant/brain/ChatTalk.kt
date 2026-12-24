@@ -17,6 +17,7 @@ object ChatTalk {
         val text = raw.replace(link, "a link").replace(Regex("\\s+"), " ").trim()
         val letters = text.count { it.isLetter() }
         val foreign = text.count { it.isLetter() && it.code > 0x024F }
+        if (letters > 0 && foreign * 2 > letters && UrduSay.reads(text)) return if (text.length <= limit) text else text.take(limit).substringBeforeLast(' ')
         if (letters > 0 && foreign * 2 > letters) return "something in another script, so I can't read it out"
         val plain = text.filter { it.code <= 0x024F || it == '’' || it == '‘' || it == '“' || it == '”' || it == '…' }.replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()
         if (!latin.containsMatchIn(plain)) return if (text.isBlank()) "an empty message" else "just an emoji"

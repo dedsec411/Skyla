@@ -310,6 +310,10 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             Section("CLASSES AND DEADLINES") { ClassPlanner() }
 
+            Section("URDU REPLIES") { UrduTalk() }
+
+            Section("DAILY LIFE") { DailyLife() }
+
             Section("ROUTINES") { RoutineMaker() }
 
             Section("ECO MODE") { SaverChoice() }

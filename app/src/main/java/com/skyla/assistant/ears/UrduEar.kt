@@ -86,6 +86,27 @@ class UrduEar(private val context: Context) {
         }
     }
 
+    @Synchronized fun prepareForNote(): Boolean {
+        if (recognizer == null) tried = false
+        return prepare()
+    }
+
+    @Synchronized fun note(samples: FloatArray): String {
+        if (recognizer == null && !prepareForNote()) return ""
+        val r = recognizer ?: return ""
+        val stream = r.createStream()
+        return try {
+            stream.acceptWaveform(head + samples + tail, ListenEngine.SAMPLE_RATE)
+            r.decode(stream)
+            r.getResult(stream).text.trim()
+        } catch (t: Throwable) {
+            SkylaLog.error("URDU", t)
+            ""
+        } finally {
+            stream.release()
+        }
+    }
+
     @Synchronized fun rest() {
         if (recognizer == null) return
         drop()
@@ -104,8 +125,12 @@ class UrduEar(private val context: Context) {
         slow = 0
     }
 
-    private companion object {
-        const val NEEDED = 420_000_000L
-        const val TOO_SLOW = 4000L
+    companion object {
+        @Volatile private var one: UrduEar? = null
+
+        fun of(context: Context): UrduEar = one ?: synchronized(this) { one ?: UrduEar(context.applicationContext).also { one = it } }
+
+        private const val NEEDED = 420_000_000L
+        private const val TOO_SLOW = 4000L
     }
 }

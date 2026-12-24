@@ -123,6 +123,7 @@ object CommandParser {
             }
         }
         RoutineBook.find(t)?.let { return Cmd.RunRoutine(it) }
+        Desi.parse(t)?.let { return it }
         planner(t)?.let { return it }
         chats(t)?.let { return it }
         control(t)?.let { return it }

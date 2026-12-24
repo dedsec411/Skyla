@@ -127,7 +127,7 @@ object Actions {
 
     private val informational = setOf(
         Cmd.Status::class, Cmd.Weather::class, Cmd.ReadNotifications::class, Cmd.ReadScreen::class,
-        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class, Cmd.PlanAsk::class
+        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class, Cmd.PlanAsk::class, Cmd.Namaz::class, Cmd.Udhaar::class, Cmd.Spend::class, Cmd.PowerCut::class
     )
 
     fun isInformational(cmd: Cmd) = informational.contains(cmd::class)
@@ -151,6 +151,10 @@ object Actions {
         is Cmd.InApp -> inApp(ctx, cmd)
         is Cmd.ReadSms -> readSms(ctx)
         is Cmd.Alarm -> alarm(ctx, cmd)
+        is Cmd.Namaz -> DayBook.namaz(ctx, cmd.what)
+        is Cmd.Udhaar -> DayBook.udhaar(cmd)
+        is Cmd.Spend -> DayBook.spend(cmd)
+        is Cmd.PowerCut -> DayBook.power(ctx, cmd)
         is Cmd.ShowAlarms -> {
             start(ctx, Intent(AlarmClock.ACTION_SHOW_ALARMS))
             Reply("Here are your alarms!")

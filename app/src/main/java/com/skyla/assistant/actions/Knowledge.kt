@@ -23,7 +23,7 @@ object Knowledge {
     )
 
     @SuppressLint("MissingPermission")
-    private fun lastLocation(context: Context): Pair<Double, Double>? {
+    fun lastLocation(context: Context): Pair<Double, Double>? {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
         val lm = context.getSystemService(LocationManager::class.java) ?: return null
         val loc = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)

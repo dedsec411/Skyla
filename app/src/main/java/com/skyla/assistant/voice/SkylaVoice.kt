@@ -103,6 +103,7 @@ object SkylaVoice {
         val app = context.applicationContext
         exec.execute { ensureLoaded(app) }
         main.post { ensureAndroidTts(app) }
+        UrduVoice.start(app)
     }
 
     fun reload(context: Context) {
@@ -112,6 +113,24 @@ object SkylaVoice {
             tts = null
             loadedId = null
             ensureLoaded(app)
+        }
+    }
+
+    fun speakUrdu(context: Context, script: String) {
+        val app = context.applicationContext
+        gen++
+        stop()
+        val myGen = gen
+        exec.execute {
+            if (myGen != gen) return@execute
+            activeGen = myGen
+            stopFlag = false
+            speaking = true
+            val focus = requestFocus(app)
+            for (piece in script.split(" ").chunked(120) { it.joinToString(" ") }) if (!halted()) UrduVoice.speak(cleanForSpeech(piece), ::halted)
+            abandonFocus(app, focus)
+            SkylaState.level(0f)
+            speaking = false
         }
     }
 
@@ -139,7 +158,11 @@ object SkylaVoice {
             val focus = requestFocus(app)
             var ok = false
             try {
-                if (ensureLoaded(app)) ok = speakNeural(clean)
+                UrduVoice.line(text)?.let {
+                    com.skyla.assistant.core.SkylaLog.add("TIMING", "urdu voice started after ${System.currentTimeMillis() - speakCalledAt} ms")
+                    ok = UrduVoice.speak(cleanForSpeech(it.script), ::halted)
+                }
+                if (!ok && !halted() && ensureLoaded(app)) ok = speakNeural(clean)
             } catch (_: Throwable) {
                 ok = false
             }
@@ -166,6 +189,7 @@ object SkylaVoice {
             track?.flush()
         } catch (_: Throwable) {
         }
+        UrduVoice.stop()
         try {
             androidTts?.stop()
         } catch (_: Throwable) {

@@ -627,7 +627,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 wakePrompted = true
                 val myTurn = turn
                 val hi = Persona.wakeReply()
-                SkylaState.reply(hi)
+                SkylaState.reply(com.skyla.assistant.voice.UrduVoice.show(hi))
                 SkylaState.set(Mode.SPEAKING)
                 SkylaLog.add("CONVO", "prompted, listening")
                 SkylaVoice.speak(this, hi) { if (myTurn == turn) beginCommand(quiet = true) }
@@ -715,7 +715,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
 
     private fun respond(reply: Reply, myTurn: Int) {
         SkylaLog.add("TIMING", "understood and acted in ${System.currentTimeMillis() - thinkStart} ms")
-        SkylaState.reply(reply.say)
+        SkylaState.reply(com.skyla.assistant.voice.UrduVoice.show(reply.say))
         if (reply.say.isBlank()) {
             after(reply, myTurn)
             return
@@ -807,7 +807,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             turn++
             val myTurn = turn
             engine.pause()
-            SkylaState.reply("New WhatsApp message")
+            SkylaState.reply(com.skyla.assistant.voice.UrduVoice.show("New WhatsApp message"))
             SkylaState.set(Mode.SPEAKING)
             SkylaVoice.speak(this, chat.script()) { if (myTurn == turn) goIdle() }
             return
@@ -831,7 +831,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         brainJob?.cancel()
         SkylaVoice.interrupt()
         engine.pause()
-        SkylaState.reply(text)
+        SkylaState.reply(com.skyla.assistant.voice.UrduVoice.show(text))
         SkylaState.set(Mode.SPEAKING)
         overlay?.show()
         SkylaVoice.speak(this, text) { if (myTurn == turn) goIdle() }

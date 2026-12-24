@@ -1,3 +1,13 @@
+## What's new in 3.0.0 (build 22)
+
+- Skyla answers in Urdu. Settings, Urdu replies: Auto follows the language you spoke, or pick Urdu or English. Moods: Polite, Funny, Strict ammi. It uses Google's own Urdu (Pakistan) voice on the phone, which has to be installed once and then works offline. Without it she answers in English.
+- Voice notes to text: share a WhatsApp voice note to Skyla to read it in Roman or Urdu script, offline. Copy it, hear it, or set a reminder for a time it mentions. On compressed notes made from real Pakistani speakers kept out of training, about 32 percent of words were wrong, so treat it as the gist.
+- Two optional online buttons in that screen, never automatic: "Make it short" sends the text to your AI provider, and "Better text" sends the recording to Groq if you added a Groq key.
+- Prayer times for about 30 Pakistani towns, worked out offline (Karachi method, Hanafi or Shafi Asr), with optional alerts.
+- Udhaar and kharcha: "Ali ko 500 udhaar diye", "udhaar batao", "kharcha likho 250 chai".
+- Load shedding: "bijli do baje se chaar baje tak jati hai" gives a warning 15 minutes before.
+- None of this was measured on a phone. The Urdu ear was trained partly with three voice sources licensed for non-commercial use (Piper priyamvada and pratham, and MMS), so it must be retrained without them before Skyla is sold.
+
 ## What's new in 2.3.0 (build 21)
 
 - The Urdu ear takes about 40 percent less time for the same sentence, measured on a PC. One convolution near its input used 45 percent of the time, so it was split into two small ones. Accuracy held: 89.7 percent on hidden synthetic voices (was 89.5), 80.0 percent on real Pakistani speakers (was 79.2) and 71 of the owner's 74 takes (was 70).

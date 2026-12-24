@@ -29,7 +29,8 @@ object PlannerAlarms {
     fun schedule(context: Context) {
         if (Actions.dryRun) return
         val am = context.getSystemService(AlarmManager::class.java) ?: return
-        val all = Planner.alerts(Calendar.getInstance(), Prefs.classLead)
+        val now = Calendar.getInstance()
+        val all = (Planner.alerts(now, Prefs.classLead) + DayBook.alerts(context, now)).sortedBy { it.at }
         val first = all.firstOrNull()
         if (first == null) {
             am.cancel(pi(context, ""))
@@ -48,7 +49,7 @@ object PlannerAlarms {
 
 class PlannerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val text = intent.getStringExtra("text").orEmpty()
+        val text = intent.getStringExtra("text").orEmpty().lines().joinToString("\n") { com.skyla.assistant.voice.UrduVoice.show(it) }
         val may = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (text.isNotBlank() && may) {
             val open = PendingIntent.getActivity(context, 0, Intent(context, HomeActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

@@ -10,6 +10,8 @@ object Prefs {
         sp = context.getSharedPreferences("skyla", Context.MODE_PRIVATE)
         val originalEndpoint = aiBaseUrl
         com.skyla.assistant.brain.Planner.load(str("planner", "")) { putStr("planner", it) }
+        com.skyla.assistant.brain.Khata.load(str("khata", "")) { putStr("khata", it) }
+        com.skyla.assistant.brain.PowerCuts.load(str("power_cuts", "")) { putStr("power_cuts", it) }
         com.skyla.assistant.brain.RoutineBook.load(str("routines", "")) { putStr("routines", it) }
         com.skyla.assistant.brain.NameBook.load(str("name_book", "")) { putStr("name_book", it) }
         kotlin.concurrent.thread(name = "skyla-key-migration") {
@@ -66,6 +68,34 @@ object Prefs {
     var romanUrdu: Boolean
         get() = bool("roman_urdu", true)
         set(v) = putBool("roman_urdu", v)
+
+    var replyLang: String
+        get() = str("reply_lang", "auto")
+        set(v) = putStr("reply_lang", v)
+
+    var lastUrdu: Boolean
+        get() = bool("last_urdu", false)
+        set(v) = putBool("last_urdu", v)
+
+    var urduVoice: String
+        get() = str("urdu_voice", "")
+        set(v) = putStr("urdu_voice", v)
+
+    var urduMood: String
+        get() = str("urdu_mood", "")
+        set(v) = putStr("urdu_mood", v)
+
+    var urduPitch: Float
+        get() = sp.getFloat("urdu_pitch", 1.1f)
+        set(v) = sp.edit().putFloat("urdu_pitch", v).apply()
+
+    var namazAlerts: Boolean
+        get() = bool("namaz_alerts", false)
+        set(v) = putBool("namaz_alerts", v)
+
+    var asrHanafi: Boolean
+        get() = bool("asr_hanafi", true)
+        set(v) = putBool("asr_hanafi", v)
 
     var saverMode: String
         get() = str("saver_mode", "auto")

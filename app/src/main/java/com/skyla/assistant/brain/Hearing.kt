@@ -6,6 +6,9 @@ object Hearing {
         "bhejo", "bhej", "parho", "sunao", "suna", "dikhao", "kya", "kab", "kahan", "kitne", "kitni", "kaisa", "kaise", "kaun", "kaunsi", "mera", "meri", "mere", "mujhe", "main", "tum", "aap", "nahi", "haan", "shukriya",
         "awaz", "roshni", "gana", "gaane", "agla", "agli", "pichla", "mausam", "aaj", "kal", "abhi", "baje", "subah", "shaam", "raat", "dopehar", "yaad", "dilana", "utha", "jaga", "dena", "lena", "theek", "acha", "bohat", "aur", "raha", "rahi", "rahe", "gaya", "gayi", "jawab", "rasta", "ghar", "wapis", "zyada", "kam", "barhao", "roko", "likho", "chup", "bas", "do", "lo", "yaar", "bhai", "zara", "hua", "nai", "wo", "yeh", "hum", "tasveer", "khencho"
     )
+    val ENGLISH = setOf(
+        "a", "an", "the", "is", "are", "was", "to", "of", "in", "on", "at", "it", "i", "you", "we", "he", "she", "they", "my", "me", "your", "and", "or", "for", "not", "do", "did", "so", "no", "yes", "be", "have", "has", "had", "will", "can", "but", "if", "this", "that", "with", "from", "by", "as", "up", "out", "go", "get", "buy", "milk", "bread", "book", "bring", "see", "late", "here", "there", "ok", "okay", "hi", "hello", "bye", "name", "sun", "moon", "man", "sale", "new", "old", "good", "bad", "home", "work", "gym", "dinner", "lunch", "rent", "bill", "tea", "food", "pen", "bag", "car", "bus", "taxi"
+    )
     private val strong = markers - setOf("do", "main", "band", "ho", "se", "par", "hum", "bas", "lo", "kam", "log", "bata", "bhai", "kar")
 
     fun urduShare(roman: String): Float {

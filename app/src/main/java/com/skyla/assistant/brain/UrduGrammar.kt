@@ -74,7 +74,6 @@ object UrduGrammar {
     private val songs = Regex("^(.+?) (?:ke gaane|ke gane|ka gana|ki qawwali) (?:chala do|chalao|laga do|lagao|suna do|sunao)$")
     private val remindDay = Regex("^(aaj raat|aaj|kal|is weekend) (?:mujhe )?yaad (?:dilana|dila dena|dilao|dila do|karana|kara dena)(?: ke)? (.+)$")
     private val remind = Regex("^yaad (?:dilana|dila dena|dilao|dila do|karana|kara dena)(?: ke)? (.+)$")
-    private val expense = Regex("^(?:expense|kharcha) (?:note|likh|likho|add) ?(?:karo|kar do|kar lo|lo)? ?(\\d+)(?: rupay| rupees| rs)? (.+)$")
     private val note = Regex("^(?:note|yeh note) (?:likh lo|likho|kar lo|karo|bana lo|banao)(?: ke)? (.+)$")
     private val weather = Regex("^(?:(aaj raat|aaj|kal|is weekend) )?(.+?) (?:ka|mein) mausam (?:kaisa hai|batao|kaisa hoga|kaisa rahega)$")
     private val zone = Regex("^(.+?) mein (?:abhi )?(?:kya time (?:hua )?hai|time kya (?:hua )?hai|kitne baje hain|kitne baje hai)$")
@@ -106,6 +105,20 @@ object UrduGrammar {
         if (w.length >= 4) cities.singleOrNull { it.length - w.length in 1..2 && it.endsWith(w) }?.let { return it }
         val best = cities.map { it to SoundMatch.similarity(w, it) }.sortedByDescending { it.second }
         return if (best[0].second >= 0.62f && best[0].second - best[1].second >= 0.04f) best[0].first else w
+    }
+
+    private val bare = Regex("^$clock(?: par| pe| ko| ka)?$")
+    private val span = Regex("^($numberWord) (second|minute|ghante)(?: baad| bad| ka| ke| ke liye| mein)?$")
+
+    fun follow(raw: String): String? {
+        val t = trim(raw)
+        bare.find(t)?.let { m -> time(m.groupValues.subList(1, 5))?.let { return it } }
+        span.find(t)?.let { m ->
+            val n = num(m.groupValues[1]) ?: return null
+            val unit = if (m.groupValues[2] == "ghante") "hour" else m.groupValues[2]
+            return (if (Regex(" (baad|bad|mein)$").containsMatchIn(t)) "in " else "") + "$n $unit${if (n == 1) "" else "s"}"
+        }
+        return null
     }
 
     private fun day(s: String) = when (s) {
@@ -147,7 +160,6 @@ object UrduGrammar {
             val unit = if (m.groupValues[2] == "ghante") "hour" else m.groupValues[2]
             return "set a timer for $n $unit${if (n == 1) "" else "s"}"
         }
-        expense.find(t)?.let { return "take a note expense ${it.groupValues[1]} for ${it.groupValues[2]}" }
         note.find(t)?.let { return "take a note ${it.groupValues[1]}" }
         weather.find(t)?.let { m -> if (m.groupValues[2] !in setOf("aaj", "kal", "abhi", "bahar")) return "what's the weather ${if (m.groupValues[1].isEmpty()) "" else day(m.groupValues[1]) + " "}in ${city(m.groupValues[2])}" }
         zone.find(t)?.let { return "what time is it in ${city(it.groupValues[1])}" }

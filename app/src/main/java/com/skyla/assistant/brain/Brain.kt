@@ -53,13 +53,15 @@ object Brain {
     private fun handleInner(context: Context, raw: String, followUp: Pending?, active: () -> Boolean): Reply {
         if (!active()) return Reply("")
         var text = CommandParser.clean(raw)
+        noticeLanguage(context, text)
         if (followUp != null) {
             if (followUp is Pending.ChatOffer && (text.isBlank() || followUp.expired())) return Reply("", done = true)
             if (text.isBlank() || followUp.expired() || UnlockGate.needsUnlock(context)) {
                 if (followUp is Pending.AgentConfirm) AppAgent.stop()
                 return if (UnlockGate.needsUnlock(context)) CommandPolicy.unlockRequired() else Reply("Cancelled.")
             }
-            resolve(context, followUp, text, raw)?.let { return it }
+            val timed = followUp is Pending.AlarmTime || followUp is Pending.ReminderTime || followUp is Pending.TimerLength
+            resolve(context, followUp, if (timed && Prefs.romanUrdu) UrduGrammar.follow(text) ?: text else text, raw)?.let { return it }
         }
         if (text.isBlank()) return if (raw.isBlank()) Reply(Persona.didntCatch()) else Reply(Persona.wakeReply(), expectReply = true)
         var parsed = CommandParser.parse(text)
@@ -142,8 +144,20 @@ object Brain {
         return best.first.takeIf { best.second >= 0.62f && best.second > base + 0.05f }
     }
 
+    private fun noticeLanguage(context: Context, text: String) {
+        val words = text.split(" ").size
+        if (text.isBlank()) return
+        if (Hearing.isUrdu(text) && (words > 1 || Hearing.urduShare(text) == 1f)) Prefs.lastUrdu = true
+        else if (words >= 2 && Hearing.urduShare(text) < 0.34f) {
+            val c = CommandParser.parse(text)
+            if (c is Cmd.Namaz || c is Cmd.Udhaar || c is Cmd.Spend || c is Cmd.PowerCut) {
+                if (!Regex("\\b(what|when|who|how|i|me|my|the|is|show|time|prayer|owes?)\\b").containsMatchIn(text)) Prefs.lastUrdu = true else Prefs.lastUrdu = false
+            } else Prefs.lastUrdu = urdu(context, text, c)?.let { it.sure && it.trust >= 0.85f } == true
+        }
+    }
+
     fun urdu(context: Context, text: String, first: Cmd?): RomanUrdu.Heard? {
-        if (!Prefs.romanUrdu) return null
+        if (!Prefs.romanUrdu || first is Cmd.Namaz || first is Cmd.Udhaar || first is Cmd.Spend || first is Cmd.PowerCut) return null
         return RomanUrdu.take(text, first, RomanUrdu.translate(
             text,
             person = { ContactFinder.best(context, it)?.score ?: 0f },
@@ -199,6 +213,7 @@ object Brain {
     }
 
     private fun runAi(context: Context, ai: AiResult, active: () -> Boolean): Reply {
+        UrduSay.remember(ai.say, ai.urdu)
         if (ai.actions.isEmpty()) return Reply(ai.say.ifBlank { Persona.ack() })
         val infos = mutableListOf<String>()
         val posts = mutableListOf<() -> Unit>()
