@@ -269,9 +269,9 @@ object SkylaVoice {
         val parts = text.split(Regex("(?<=[.!?;:])\\s+|\\n+")).map { it.trim() }.filter { it.isNotEmpty() }
         val out = mutableListOf<String>()
         val first = if (quickStart) parts.firstOrNull() else null
-        if (first != null && first.length > 60) {
-            val comma = first.indexOf(',', 18)
-            if (comma in 18..70 && first.length - comma > 15) {
+        if (first != null && first.length > 40) {
+            val comma = first.indexOf(',', 10)
+            if (comma in 10..70 && first.length - comma > 12) {
                 val head = first.substring(0, comma + 1).trim()
                 val tail = first.substring(comma + 1).trim()
                 return listOf(head) + splitSentences(listOf(tail).plus(parts.drop(1)).joinToString(" "), false)

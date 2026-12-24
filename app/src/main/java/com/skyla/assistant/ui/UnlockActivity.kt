@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skyla.assistant.access.SkylaAccessibilityService
-import com.skyla.assistant.actions.Actions
 import com.skyla.assistant.core.Mode
 import com.skyla.assistant.core.SkylaLog
 import com.skyla.assistant.core.SkylaState
@@ -90,13 +89,30 @@ object LockHud {
         }
     }
 
+    @Volatile private var checking = 0
+
+    private fun open(ctx: Context, intent: Intent, what: String) {
+        val started = try {
+            (SkylaAccessibilityService.instance ?: ctx).startActivity(intent)
+            true
+        } catch (t: Throwable) {
+            SkylaLog.error("LOCK", t)
+            false
+        }
+        val id = ++checking
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (id != checking || !UnlockGate.needsUnlock(ctx)) return@postDelayed
+            if (started && current?.get()?.isFinishing == false) SkylaLog.add("LOCK", "$what is up")
+            else SkylaLog.add("LOCK", "Android blocked the $what (display over apps ${if (android.provider.Settings.canDrawOverlays(ctx)) "on" else "off"}, accessibility ${if (SkylaAccessibilityService.instance != null) "on" else "off"})")
+        }, 1500)
+    }
+
     fun show(ctx: Context) {
         val i = Intent(ctx, UnlockActivity::class.java)
             .putExtra("hud", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        SkylaLog.add("LOCK", "screen on, showing Skyla over the lock screen")
         wakeScreen(ctx)
-        Actions.launchDirect(ctx, i)
+        open(ctx, i, "assistant screen")
     }
 
     fun askUnlock(ctx: Context) {
@@ -104,15 +120,14 @@ object LockHud {
             .putExtra("unlock", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         wakeScreen(ctx)
-        Actions.launchDirect(ctx, i)
+        open(ctx, i, "unlock screen")
     }
 
     fun showLock(ctx: Context) {
         val i = Intent(ctx, UnlockActivity::class.java)
             .putExtra("lock", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        val launched = Actions.launchDirect(ctx, i)
-        SkylaLog.add("LOCK", if (launched) "lock launch requested" else "lock launch rejected")
+        open(ctx, i, "lock screen")
     }
 
     fun close() {

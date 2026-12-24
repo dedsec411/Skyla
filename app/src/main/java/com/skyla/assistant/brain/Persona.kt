@@ -31,6 +31,8 @@ object Persona {
         "Wait, what was that? One more time?"
     )
 
+    val thinking = listOf("Hmm, let me think!", "One second!", "Let me check!")
+
     fun cancelled() = pick("Okay, cancelled!", "No worries, forget it!", "Alright, never mind then!")
 
     fun bye(thanked: Boolean) = if (thanked) pick("Anytime!", "You're welcome!", "Happy to help!") else pick("Okay, bye!", "Alright, I'm here if you need me!", "Okay!", "Got it, talk later!")
@@ -147,6 +149,7 @@ object Persona {
         "Do Not Disturb on!", "Do Not Disturb off!", "Auto rotate on!", "Auto rotate off!",
         "Turning Wi-Fi on!", "Turning Wi-Fi off!", "Turning Bluetooth on!", "Turning Bluetooth off!",
         "Shh, phone's on silent.", "Vibrate mode on!", "Ringer's back on!", "Typed it!",
+        "Hmm, let me think!", "One second!", "Let me check!",
         "Hmm, I didn't catch that. Try again?", "Unlock your phone and I'll finish it."
     )
 

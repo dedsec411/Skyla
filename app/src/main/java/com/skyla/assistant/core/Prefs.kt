@@ -242,6 +242,10 @@ object Prefs {
         get() = str("reminders_json", "[]")
         set(v) = putStr("reminders_json", v)
 
+    var logWords: Boolean
+        get() = bool("log_words", false)
+        set(v) = putBool("log_words", v)
+
     var listenWaitSec: Int
         get() = sp.getInt("listen_wait_sec", 8)
         set(v) = sp.edit().putInt("listen_wait_sec", v).apply()

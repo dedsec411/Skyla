@@ -28,6 +28,11 @@ internal object CommandEndpoint {
         return sinceSound >= 150L && sinceSpeech + credit >= pauseMs
     }
 
+    fun plainEnglish(text: String): Boolean {
+        val clean = CommandParser.clean(text)
+        return clean.contains(' ') && !Hearing.isUrdu(clean) && RomanUrdu.translate(clean) == null && complete(clean)
+    }
+
     fun complete(text: String): Boolean {
         val clean = CommandParser.clean(text)
         if (clean.isBlank()) return false

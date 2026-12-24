@@ -95,7 +95,10 @@ class ListenEngine(context: Context, private val listener: Listener) {
     fun heardSpeech(): Boolean = cmdHeard
 
     private val urduEar = UrduEar.of(ctx)
-    private val urduWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "skyla-urdu").apply { isDaemon = true } }
+    private val urduWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread({
+        runCatching { android.os.Process.setThreadPriority(-8) }
+        r.run()
+    }, "skyla-urdu").apply { isDaemon = true } }
     private val said = ArrayList<FloatArray>()
     private var saidSize = 0
     private var early: java.util.concurrent.Future<String>? = null
@@ -456,6 +459,10 @@ class ListenEngine(context: Context, private val listener: Listener) {
         var routeMisses = 0
         var ownerOnly = false
         var loudest = 0.0
+        var peak = 0.0
+        var wakeFrames = 0
+        var wakeSound = 0
+        var wakeSince = android.os.SystemClock.elapsedRealtime()
         var nice = 99
         while (running) {
             val session = generation
@@ -582,6 +589,14 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     pushRing(samples)
                     val rms = sqrt(acc / samples.size.coerceAtLeast(1))
                     noiseFloor = if (rms < noiseFloor) noiseFloor * 0.9 + rms * 0.1 else noiseFloor * 0.995 + rms * 0.005
+                    wakeFrames++
+                    if (rms > maxOf(0.01, noiseFloor * 4)) wakeSound++
+                    if (android.os.SystemClock.elapsedRealtime() - wakeSince >= 600_000L) {
+                        SkylaLog.add("WAKE", "listened ${wakeFrames * samples.size / SAMPLE_RATE} s of the last 10 min, ${wakeSound * samples.size / SAMPLE_RATE} s had sound")
+                        wakeFrames = 0
+                        wakeSound = 0
+                        wakeSince = android.os.SystemClock.elapsedRealtime()
+                    }
                     if (inj == null && rms < QUIET_RMS) quietMs += samples.size * 1000L / SAMPLE_RATE else quietMs = 0
                     if (quietMs >= 1500) {
                         if (!gated) gated = true
@@ -656,6 +671,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         saidSize = 0
                         dropEarly()
                         loudest = 0.0
+                        peak = 0.0
                         if (Prefs.romanUrdu) urduWorker.execute { urduEar.prepare() }
                         pendingReplay?.let { rep ->
                             if (rep.isNotEmpty()) {
@@ -716,6 +732,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         }
                     }
                     if (session != generation || VoiceEnrollment.active) continue
+                    peak = maxOf(peak, crms)
                     if (acceptedSpeech) loudest = maxOf(loudest, crms)
                     if (acceptedSpeech || (!ownerOnly && crms > maxOf(0.006, noiseFloor * 4.0, loudest * 0.2))) {
                         lastLoud = System.currentTimeMillis()
@@ -762,7 +779,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     val settled = speechSeen && (CommandEndpoint.settled(
                         pause, now - lastSpeech, now - lastVoice, speechEnded, answering
                     ) || (!answering && speechEnded && now - lastSpeech >= 150L && earlyComplete(raw)))
-                    val done = wakeOnly || settled || (!speechSeen && now - lastVoice >= wait) || elapsed >= 20_000
+                    val done = wakeOnly || settled || (!speechSeen && (now - lastVoice >= wait || !ownerOnly && elapsed >= wait + 1500L)) || elapsed >= 20_000
                     if (done) {
                         if (!advance(session, Phase.PAUSED)) continue
                         if (!tailPadded) s.acceptWaveform(decoderTail, SAMPLE_RATE)
@@ -771,7 +788,9 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         val fin = if (elapsed >= 20_000 && !settled) "" else a.getResult(s).text.trim()
                         val fromWake = commandFromWake
                         val dictating = answering
-                        val urdu = if (Prefs.romanUrdu && speechSeen && (fin.isNotBlank() || elapsed < 20_000)) {
+                        val quick = !dictating && com.skyla.assistant.brain.CommandEndpoint.plainEnglish(if (fromWake) CommandParser.stripWake(fin) else fin)
+                        val asked = android.os.SystemClock.elapsedRealtime()
+                        val urdu = if (!quick && Prefs.romanUrdu && speechSeen && (fin.isNotBlank() || elapsed < 20_000)) {
                             main.post { if (session == generation && running) SkylaState.set(com.skyla.assistant.core.Mode.THINKING) }
                             urduFinal()
                         } else ""
@@ -781,7 +800,9 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         val chosen = if (urdu.isBlank()) fin else com.skyla.assistant.brain.Hearing.choose(
                             if (fromWake) CommandParser.stripWake(fin) else fin, if (fromWake) CommandParser.stripWake(urdu) else urdu, dictating
                         ) { who -> score(who) }
-                        SkylaLog.add("HEARD", "${elapsed} ms, ${if (speechSeen) "speech" else "no speech"}")
+                        SkylaLog.add("HEARD", "${elapsed} ms, ${if (speechSeen) "speech" else "no speech"}, loudness ${(peak * 1000).toInt()}, ${if (quick) "plain english" else "then waited ${android.os.SystemClock.elapsedRealtime() - asked} ms"}")
+                        SkylaLog.words("english ear", fin)
+                        SkylaLog.words("urdu ear", urdu)
                         asrStream?.release()
                         asrStream = null
                         main.post { if (session == generation && running) listener.onFinal(chosen, fromWake) }
@@ -827,7 +848,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
 
     companion object {
         const val SAMPLE_RATE = 16000
-        private const val LEAD = SAMPLE_RATE
+        private const val LEAD = SAMPLE_RATE * 4 / 5
         private val decoderTail = FloatArray(128 * SAMPLE_RATE / 100)
     }
 }

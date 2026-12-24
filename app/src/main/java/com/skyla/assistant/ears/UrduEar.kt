@@ -14,8 +14,7 @@ class UrduEar(private val context: Context) {
     private var recognizer: OfflineRecognizer? = null
     private var tried = false
     private var slow = 0
-    private val head = FloatArray(3200)
-    private val tail = FloatArray(6400)
+    private val tail = FloatArray(4000)
 
     @Synchronized fun prepare(): Boolean {
         if (recognizer != null) return true
@@ -56,7 +55,7 @@ class UrduEar(private val context: Context) {
         val started = System.currentTimeMillis()
         val stream = r.createStream()
         return try {
-            stream.acceptWaveform(head + samples + tail, ListenEngine.SAMPLE_RATE)
+            stream.acceptWaveform(samples + tail, ListenEngine.SAMPLE_RATE)
             r.decode(stream)
             val roman = Devanagari.roman(r.getResult(stream).text)
             val took = System.currentTimeMillis() - started
@@ -96,7 +95,7 @@ class UrduEar(private val context: Context) {
         val r = recognizer ?: return ""
         val stream = r.createStream()
         return try {
-            stream.acceptWaveform(head + samples + tail, ListenEngine.SAMPLE_RATE)
+            stream.acceptWaveform(samples + tail, ListenEngine.SAMPLE_RATE)
             r.decode(stream)
             r.getResult(stream).text.trim()
         } catch (t: Throwable) {

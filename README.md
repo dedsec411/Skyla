@@ -1,3 +1,15 @@
+## What's new in 3.1.0 (build 23)
+
+Fixes traced from a phone log of 2.3.
+
+- The Skyla lock screen, the assistant screen over the lock and the unlock prompt could never open: the launcher refused everything while the phone was locked, including these. Present since 1.4.0.
+- An unclear follow-up no longer ends the conversation straight away. She listens once more, and a repeated line is always treated as meant for her.
+- Online answers: Gemini is asked for minimal thinking, the connection opens as soon as she wakes, she says something after 2 seconds, a web lookup stands by, and one slow answer no longer turns the online brain off for 30 seconds.
+- Faster Urdu ear: about half a second less audio per command, higher thread priority, and clear English commands skip it. The owner's takes scored 71 of 74 word-perfect with the shorter audio, against 70. The English shortcut was never triggered by 3,121 misheard Roman Urdu clips.
+- Room noise can no longer keep her waiting 20 seconds when nobody speaks.
+- After a restart or update she starts listening by herself when she is the default assistant.
+- The activity log shows loudness, waiting time and which AI model answered. Settings, Activity log, Include what was said adds the words. It is off by default.
+
 ## What's new in 3.0.0 (build 22)
 
 - Skyla answers in Urdu. Settings, Urdu replies: Auto follows the language you spoke, or pick Urdu or English. Moods: Polite, Funny, Strict ammi. It uses Google's own Urdu (Pakistan) voice on the phone, which has to be installed once and then works offline. Without it she answers in English.

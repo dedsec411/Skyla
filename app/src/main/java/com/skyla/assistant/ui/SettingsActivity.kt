@@ -275,6 +275,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Prefs.skylaLock = it
                     if (!it) com.skyla.assistant.ui.LockHud.closeAll()
                 }
+                if (skylaLock && !android.provider.Settings.canDrawOverlays(ctx)) {
+                    Text("Android needs \"display over other apps\" to let this screen open by itself.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
+                    Spacer(Modifier.height(6.dp))
+                    SkyButton("Allow it") {
+                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}"))) }
+                    }
+                }
                 var lockNotes by remember { mutableStateOf(Prefs.lockNotes) }
                 ToggleRow("Show who's new", "Shows app names and a count on the lock screen, never the message text.", lockNotes) { lockNotes = it; Prefs.lockNotes = it }
             }
@@ -591,6 +598,12 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             Section("ACTIVITY LOG") {
                 Text("Command types, timings and errors. Review the log before sharing it.", fontFamily = Sky.Rajdhani, fontSize = 14.sp, color = Sky.TextDim)
+                var logWords by remember { mutableStateOf(Prefs.logWords) }
+                ToggleRow("Include what was said", "Off by default. Adds the words both ears heard and my replies, so mistakes can be traced. They stay on the phone until you copy the log.", logWords) {
+                    logWords = it
+                    Prefs.logWords = it
+                    if (!it) SkylaLog.forgetWords()
+                }
                 Spacer(Modifier.height(8.dp))
                 Row {
                     SkyButton("Copy log") {

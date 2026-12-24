@@ -18,6 +18,13 @@ class SkylaVoiceService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         SkylaLog.add("ASSIST", "Skyla is the digital assistant")
+        android.os.Handler(mainLooper).postDelayed({
+            if (!SkylaService.running && com.skyla.assistant.core.Prefs.setupDone && com.skyla.assistant.core.Prefs.wakeEnabled &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                SkylaLog.add("ASSIST", "starting the ears")
+                SkylaService.send(this, SkylaService.ACTION_START)
+            }
+        }, 1200)
     }
 
     companion object {

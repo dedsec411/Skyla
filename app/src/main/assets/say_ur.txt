@@ -2,6 +2,9 @@ On it! | You got it! | Yep, doing it! | Okay okay, on it! | Sure thing! | Consid
 Done! | All done! | Done and done! | Ta-da, done! | There you go! => Ho gaya! / Lijiye, ho gaya! / Kaam ho gaya!
 Did you want a timer? Just say set a timer for {m}. => Timer lagana hai? Bas kahein, {m} ka timer lagao.
 I heard {m}, but I'm not sure what you want me to do with it. | Got it, {m}. But what should I do with that? | Hmm, {m}? Tell me what to do with it, like open, call, or search. => Maine suna {m}, magar samajh nahi aaya ke karna kya hai. / {m}, theek hai, magar is ka karoon kya?
+Hmm, let me think! | One second! | Let me check! => Hmm, sochne do! / Ek second! / Abhi dekhti hoon!
+Was that for me? Say it again. => Mujh se kaha? Dobara kahein.
+My online brain is too slow right now. Say it once more? => Internet abhi bohat slow hai. Ek baar phir kahein?
 Hmm, I didn't catch that. Try again? | Sorry, I missed that one. Say it again? | Wait, what was that? One more time? => Maaf karna, samajh nahi aaya. Dobara kahein? / Suna nahi maine. Ek baar phir? / Kya kaha? Zara dobara.
 Okay, cancelled! | No worries, forget it! | Alright, never mind then! | Cancelled. => Theek hai, rehne dete hain. / Koi baat nahi, cancel kar diya. / Acha, chhor diya.
 Anytime! | You're welcome! | Happy to help! | Aww, happy to help! | Of course! That's what I'm here for. | No problem at all! => Koi baat nahi! / Khushi hui madad kar ke! / Ye to mera kaam hai!

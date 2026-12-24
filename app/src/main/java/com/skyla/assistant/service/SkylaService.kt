@@ -172,6 +172,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
     private var resumeText: String? = null
     private var resumeAt = 0L
 
+    private var strayText: String? = null
     private var wakePrompted = false
     private var wakeTicks = 0
 
@@ -535,6 +536,8 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             val pm = getSystemService(PowerManager::class.java)
             convoScreenWasOff = pm?.isInteractive == false
             convoMisses = 0
+            strayText = null
+            com.skyla.assistant.brain.OnlineBrain.warm(this)
             SkylaLog.add("CONVO", "start" + if (convoScreenWasOff) " (screen was off)" else "")
         }
         inConvo = true
@@ -675,7 +678,17 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 respond(Reply(Persona.bye(low.contains("thank"))), myTurn)
                 return
             }
-            if (!Brain.wouldUnderstand(this, low)) {
+            val before = strayText
+            strayText = null
+            if (!Brain.wouldUnderstand(this, low) && !Brain.struggled && !com.skyla.assistant.brain.Hearing.repeats(before, low)) {
+                SkylaLog.words("not sure", low)
+                if (before == null) {
+                    SkylaLog.add("CONVO", "not sure that was for me, listening once more")
+                    strayText = low
+                    beginCommand(quiet = true)
+                    SkylaState.reply(com.skyla.assistant.voice.UrduVoice.show("Was that for me? Say it again."))
+                    return
+                }
                 SkylaLog.add("CONVO", "ignored background speech")
                 SkylaState.reply("")
                 endConvo(myTurn, 0, "nothing for me")
@@ -692,7 +705,11 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         if (followUp !is com.skyla.assistant.brain.Pending.AgentConfirm) {
             com.skyla.assistant.actions.AppAgent.stop()
         }
+        strayText = null
         val startedLocked = UnlockGate.needsUnlock(this)
+        handler.postDelayed({
+            if (myTurn == turn && com.skyla.assistant.brain.OnlineBrain.asking) SkylaVoice.speak(this, Persona.thinking.random())
+        }, 2200)
         brainJob = lifecycleScope.launch {
             val reply = withTimeoutOrNull(15_000) {
                 withContext(Dispatchers.Default) {

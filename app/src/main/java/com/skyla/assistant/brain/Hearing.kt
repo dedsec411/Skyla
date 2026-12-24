@@ -27,6 +27,12 @@ object Hearing {
         }
     }
 
+    fun repeats(before: String?, now: String): Boolean {
+        val a = before?.lowercase()?.split(" ")?.filter { it.length > 1 }?.toSet().orEmpty()
+        val b = now.lowercase().split(" ").filter { it.length > 1 }.toSet()
+        return a.isNotEmpty() && b.isNotEmpty() && a.count { x -> b.any { SoundMatch.similarity(x, it) >= 0.75f } } * 2 >= maxOf(a.size, b.size)
+    }
+
     private fun person(c: Cmd?): String? = when (c) {
         is Cmd.Call -> c.who
         is Cmd.WaCall -> c.who

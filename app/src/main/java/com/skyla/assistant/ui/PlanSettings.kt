@@ -223,7 +223,7 @@ fun DailyLife() {
     }
     Label("Kharcha this month")
     val spent = remember(tick) { Khata.since("month") }
-    Hint(if (spent.isEmpty()) "Say \"kharcha likho 250 chai\"." else "${spent.sumOf { it.amount }} rupees in ${spent.size} entries.")
+    Hint(if (spent.isEmpty()) "Say \"kharcha likho 250 chai\"." else "${spent.sumOf { it.amount }} rupees in ${spent.size} ${if (spent.size == 1) "entry" else "entries"}.")
     for (s in spent.takeLast(3).reversed()) Hint("${s.amount}  ·  ${s.what}")
     Label("Load shedding")
     val cuts = remember(tick) { PowerCuts.cuts }

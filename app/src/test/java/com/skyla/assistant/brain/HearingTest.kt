@@ -69,4 +69,16 @@ class HearingTest {
         assertEquals("call hozefa", Hearing.choose("Call Joseph", "call hozefa", false, contact))
         assertEquals("Call Hozefa", Hearing.choose("Call Hozefa", "call josef", false, contact))
     }
+
+    @Test fun aRepeatedLineIsForHer() {
+        assertTrue(Hearing.repeats("ammi ka number dikhao", "ammi ka number dikhao"))
+        assertTrue(Hearing.repeats("play some coke studio", "play coke studio"))
+        assertFalse(Hearing.repeats("he scored in the last over", "ammi ka number dikhao"))
+        assertFalse(Hearing.repeats(null, "ammi ka number dikhao"))
+    }
+
+    @Test fun plainEnglishSkipsTheUrduEar() {
+        for (t in listOf("set a timer for ten minutes", "turn on the flashlight", "set an alarm for 7 am")) assertTrue(t, CommandEndpoint.plainEnglish(t))
+        for (t in listOf("torch on karo", "subah saat baje ka alarm lagao", "the shaan gogal garo", "call ali", "on")) assertFalse(t, CommandEndpoint.plainEnglish(t))
+    }
 }

@@ -15,6 +15,9 @@ object Brain {
     @Volatile private var lastCmd: Cmd? = null
     @Volatile var understood = true
         private set
+    @Volatile var struggled = false
+        private set
+    private val helper = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "skyla-lookup").apply { isDaemon = true } }
     @Volatile private var afterUnlock: String? = null
 
     fun takeAfterUnlock(): String? = afterUnlock.also { afterUnlock = null }
@@ -39,7 +42,9 @@ object Brain {
     fun handle(context: Context, raw: String, followUp: Pending?, active: () -> Boolean): Reply {
         lastCmd = null
         understood = true
+        struggled = false
         afterUnlock = null
+        SkylaLog.words("you", raw)
         val r = try {
             handleInner(context, raw, followUp, active)
         } catch (t: Throwable) {
@@ -47,6 +52,7 @@ object Brain {
             Reply(Persona.error())
         }
         SkylaLog.add("SAY", if (r.expectReply) "waiting for reply" else "response ready")
+        SkylaLog.words("skyla", r.say)
         return r
     }
 
@@ -99,20 +105,32 @@ object Brain {
             return Actions.execute(context, cmd)
         }
         if (aiReady && !UnlockGate.needsUnlock(context)) {
+            val done = java.util.concurrent.atomic.AtomicBoolean(false)
+            val spare = if (cmd == null && looksLikeQuestion(text)) helper.submit<String?> {
+                Thread.sleep(3500)
+                if (done.get() || !active()) null else runCatching { Knowledge.quickAnswer(text) }.getOrNull()
+            } else null
             try {
                 val ai = OnlineBrain.ask(context, raw.trim(), active)
                 if (!active()) return Reply("")
                 if (ai != null) {
+                    done.set(true)
                     return runAi(context, ai, active)
                 }
             } catch (t: Throwable) {
                 SkylaLog.error("AI", t)
             }
+            struggled = true
+            if (!active()) return Reply("")
+            val found = spare?.let { runCatching { it.get(3, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() }
+            if (found != null) return Reply(found)
+            if (cmd == null) return Reply("My online brain is too slow right now. Say it once more?")
         }
         if (!active()) return Reply("")
         if (cmd != null) return Actions.execute(context, cmd)
         if (!looksLikeQuestion(text)) {
             understood = false
+            struggled = true
             return Reply(Persona.notACommand(text))
         }
         if (UnlockGate.needsUnlock(context)) return CommandPolicy.unlockRequired()

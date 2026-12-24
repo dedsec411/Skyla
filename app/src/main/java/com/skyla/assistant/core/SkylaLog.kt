@@ -10,7 +10,7 @@ import java.util.Locale
 data class LogEntry(val time: Long, val tag: String, val text: String)
 
 object SkylaLog {
-    private const val MAX = 150
+    private const val MAX = 300
     private val _entries = MutableStateFlow<List<LogEntry>>(emptyList())
     val entries: StateFlow<List<LogEntry>> = _entries.asStateFlow()
     private val fmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
@@ -27,8 +27,16 @@ object SkylaLog {
         _entries.value = list
     }
 
+    fun words(who: String, text: String) {
+        if (Prefs.logWords && text.isNotBlank()) add("WORDS", "$who: ${text.take(160)}")
+    }
+
     fun error(tag: String, t: Throwable) {
         add(tag, "${t.javaClass.simpleName} @ ${t.stackTrace.take(3).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }}")
+    }
+
+    @Synchronized fun forgetWords() {
+        _entries.value = _entries.value.filter { it.tag != "WORDS" }
     }
 
     fun clear() {
