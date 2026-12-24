@@ -1,3 +1,10 @@
+## What's new in 2.1.0 (build 19)
+
+- The Urdu ear was trained further on 74 takes recorded by the owner in Teach my voice. The recordings are not in this repository.
+- On those takes, the original model got 36 word-perfect, 2.0 got 59 and 2.1 gets 70. 2.1 was trained on them. In a separate test that hid a third of the lines each time, personal training scored 60 against 59, so expect the gain mostly on recorded lines and names.
+- More of the owner's mishearings are repaired: message, quiz, LinkedIn, easypaisa, Swat and Quetta.
+- Teach my voice now stops after a line even with room noise, and dims the line until the microphone is ready.
+
 ## What's new in 2.0.0 (build 18)
 
 - A second ear for Urdu, offline. It is AI4Bharat's IndicConformer (120M parameters), trained further on Skyla's Roman Urdu commands and on real Pakistani speakers from Mozilla Common Voice. The English ear still handles English. The Urdu ear reads every command too, and Skyla keeps whichever transcript fits.

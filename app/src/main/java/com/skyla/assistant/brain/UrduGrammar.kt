@@ -101,6 +101,7 @@ object UrduGrammar {
         val w = raw.trim()
         if (w in cities || w in places) return w
         if (w.length in 4..6 && (w.endsWith("eta") || w.endsWith("etta"))) return "quetta"
+        if (w in setOf("jawat", "sawat", "sawad", "sarwad", "swad")) return "swat"
         if (w == "adan" || w == "ardan") return "mardan"
         if (w.length >= 4) cities.singleOrNull { it.length - w.length in 1..2 && it.endsWith(w) }?.let { return it }
         val best = cities.map { it to SoundMatch.similarity(w, it) }.sortedByDescending { it.second }

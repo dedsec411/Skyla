@@ -40,16 +40,23 @@ object VoiceLab {
         var spoke = false
             private set
 
+        private var loud = 0f
+        private var burst = 0
+
         fun feed(rms: Float): Ending {
+            if (rms < 0.0001f && floor == Float.MAX_VALUE) return Ending.LISTENING
             frames++
             floor = if (floor == Float.MAX_VALUE) rms else if (rms < floor) floor * 0.7f + rms * 0.3f else floor * 0.998f + rms * 0.002f
-            val gate = maxOf(0.006f, minOf(floor * 3f, 0.03f))
+            loud = maxOf(rms, loud * 0.9995f)
+            val gate = maxOf(0.006f, minOf(floor * 3f, 0.03f), if (spoke) loud * 0.2f else 0f)
             if (rms > gate) {
                 voiced++
-                quiet = 0
+                burst++
+                if (burst >= 4 || !spoke) quiet = 0 else quiet++
                 if (voiced >= 6) spoke = true
             } else {
                 quiet++
+                burst = 0
                 if (!spoke && quiet > 10) voiced = 0
             }
             val ms = frames * FRAME * 1000 / RATE

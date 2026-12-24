@@ -87,6 +87,7 @@ private fun VoiceLabScreen() {
     var recording by remember { mutableStateOf(false) }
     var level by remember { mutableFloatStateOf(0f) }
     var note by remember { mutableStateOf("") }
+    var live by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) recording = true else note = "I need the microphone permission."
     }
@@ -95,13 +96,18 @@ private fun VoiceLabScreen() {
     LaunchedEffect(recording) {
         if (!recording) {
             level = 0f
+            live = false
             return@LaunchedEffect
         }
         note = ""
         delay(500)
         while (recording && index < lines.size) {
             val context = currentCoroutineContext()
-            val result = withContext(Dispatchers.IO) { VoiceLab.record(ctx, round, index, { context.isActive }, { level = it }) }
+            val result = withContext(Dispatchers.IO) { VoiceLab.record(ctx, round, index, { context.isActive }, {
+                level = it
+                if (it > 0.0001f) live = true
+            }) }
+            live = false
             when (result) {
                 VoiceLab.Result.SAVED -> {
                     saved = VoiceLab.count(ctx, round, lines.size)
@@ -131,12 +137,12 @@ private fun VoiceLabScreen() {
         HudBackground(Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("TEACH ME YOUR VOICE", fontFamily = Sky.Orbitron, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Sky.Cyan)
-            Text("Read each line the way you normally talk. I stop when you stop and show the next one.", fontFamily = Sky.Rajdhani, fontSize = 16.sp, color = Sky.TextDim)
+            Text("Read each line the way you normally talk. Speak when the line turns bright, say it once, and I show the next one.", fontFamily = Sky.Rajdhani, fontSize = 16.sp, color = Sky.TextDim)
             Section("ROUND $round  ·  $saved OF ${lines.size}") {
                 Text(
                     lines.getOrNull(index) ?: "Round $round is done. Shukriya!",
                     Modifier.fillMaxWidth().padding(vertical = 26.dp),
-                    fontFamily = Sky.Rajdhani, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, color = Sky.Text, textAlign = TextAlign.Center
+                    fontFamily = Sky.Rajdhani, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, color = if (live || !recording) Sky.Text else Sky.TextDim, textAlign = TextAlign.Center
                 )
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Sky.PanelHi)) {
                     Box(Modifier.fillMaxWidth((level * 8f).coerceIn(0f, 1f)).height(8.dp).background(Sky.Cyan))

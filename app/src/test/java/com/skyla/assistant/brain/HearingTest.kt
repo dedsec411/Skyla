@@ -49,6 +49,14 @@ class HearingTest {
         assertTrue(pick("bilal").sure)
     }
 
+    @Test fun slips_from_a_real_voice() {
+        assertEquals("sir usama ko message karo ke quiz kab hai", Devanagari.repair("sir usama ko maisejej karo ke kwaiz kab hai"))
+        assertEquals("kal nau baje mujhe yaad dilana ke quiz hai", Devanagari.repair("kal nau baje mujhe yaad dilana hai ke kwaiz hai"))
+        assertEquals("linkedin chalao", Devanagari.repair("likadang chalao"))
+        assertEquals("easypaisa kholo", Devanagari.repair("mazi paisa kholo"))
+        assertEquals("swat", UrduGrammar.city("jawat"))
+    }
+
     @Test fun cities_are_matched_and_other_places_left_alone() {
         assertEquals("quetta", UrduGrammar.city("sweta"))
         assertEquals("mardan", UrduGrammar.city("adan"))

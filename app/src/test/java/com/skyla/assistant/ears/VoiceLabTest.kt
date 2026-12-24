@@ -30,6 +30,12 @@ class VoiceLabTest {
         assertEquals(VoiceLab.Ending.SILENT, run(600 to 0.002f, 90 to 0.2f, 9000 to 0.002f).first)
     }
 
+    @Test fun room_noise_after_the_line_does_not_keep_it_waiting() {
+        val (r, ms) = run(300 to 0f, 600 to 0.002f, 1500 to 0.09f, 9000 to 0.0085f)
+        assertEquals(VoiceLab.Ending.DONE, r)
+        assertEquals(3400, ms, 90)
+    }
+
     @Test fun works_over_a_fan() {
         assertEquals(VoiceLab.Ending.DONE, run(600 to 0.012f, 1200 to 0.1f, 3000 to 0.012f).first)
     }
