@@ -41,6 +41,7 @@ class UrduEar(private val context: Context) {
                     )
                 )
             )
+            warmUp()
             SkylaLog.add("URDU", "ear ready in ${System.currentTimeMillis() - started} ms")
             true
         } catch (t: Throwable) {
@@ -72,6 +73,24 @@ class UrduEar(private val context: Context) {
                 drop()
             }
         }
+    }
+
+    private fun warmUp() {
+        val r = recognizer ?: return
+        val stream = r.createStream()
+        try {
+            stream.acceptWaveform(FloatArray(ListenEngine.SAMPLE_RATE), ListenEngine.SAMPLE_RATE)
+            r.decode(stream)
+        } finally {
+            stream.release()
+        }
+    }
+
+    @Synchronized fun rest() {
+        if (recognizer == null) return
+        drop()
+        tried = false
+        SkylaLog.add("URDU", "resting to free memory")
     }
 
     private fun drop() {

@@ -183,11 +183,13 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         stt = GoogleStt(this)
         if (!goForeground()) {
             running = false
+            Notifs.asleep(this)
             SkylaState.set(Mode.OFF)
             SkylaLog.add("SERVICE", "could not start in foreground (Android blocked it from the background)")
             stopSelf()
             return
         }
+        Notifs.awake(this)
         SkylaLog.add("SERVICE", "started")
         engine.start()
         com.skyla.assistant.actions.PlannerAlarms.schedule(this)
@@ -211,6 +213,13 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         }
         if (isIdleMode()) goIdle()
         handler.postDelayed(callWatcher, 3000)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val memory = android.app.ActivityManager.MemoryInfo()
+        getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
+        if (running && (memory.lowMemory || memory.availMem in 1..350_000_000L)) engine.freeMemory()
     }
 
     private fun goForeground(): Boolean {

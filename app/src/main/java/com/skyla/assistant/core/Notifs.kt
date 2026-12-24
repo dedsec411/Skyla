@@ -2,12 +2,35 @@ package com.skyla.assistant.core
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.skyla.assistant.R
 
 object Notifs {
     const val CH_LISTEN = "skyla_listen"
     const val CH_REMIND = "skyla_remind"
     const val ID_SERVICE = 7001
+    private const val ID_ASLEEP = 7002
+
+    fun asleep(context: Context) {
+        try {
+            val open = PendingIntent.getActivity(context, 9, Intent(context, com.skyla.assistant.ui.HomeActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            context.getSystemService(NotificationManager::class.java)?.notify(ID_ASLEEP, NotificationCompat.Builder(context, CH_REMIND)
+                .setSmallIcon(R.drawable.ic_skyla_core)
+                .setContentTitle("Skyla stopped listening")
+                .setContentText("Android closed me in the background. Tap to wake me up.")
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun awake(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID_ASLEEP)
+    }
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return

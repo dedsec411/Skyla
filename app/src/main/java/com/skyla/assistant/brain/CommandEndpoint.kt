@@ -24,7 +24,24 @@ internal object CommandEndpoint {
     // Keep the full configured delay for dictated answers and unfinished phrases.
     fun settled(pauseMs: Long, sinceSpeech: Long, sinceSound: Long, vadEnded: Boolean, answering: Boolean): Boolean {
         val credit = if (vadEnded && !answering && pauseMs <= 450L) 250L else 0L
+        if (vadEnded && sinceSpeech >= pauseMs + 500L) return true
         return sinceSound >= 150L && sinceSpeech + credit >= pauseMs
+    }
+
+    fun complete(text: String): Boolean {
+        val clean = CommandParser.clean(text)
+        if (clean.isBlank()) return false
+        val heard = RomanUrdu.translate(clean)
+        if (heard != null && !heard.sure) return false
+        return when (val cmd = CommandParser.parse(heard?.english ?: clean)) {
+            is Cmd.Alarm -> cmd.time != null || cmd.inSeconds != null
+            is Cmd.Timer -> cmd.seconds != null
+            is Cmd.Flashlight -> cmd.on != null
+            is Cmd.Toggle -> cmd.on != null
+            is Cmd.OpenSettings, is Cmd.Camera, is Cmd.Status, Cmd.ShowAlarms -> true
+            is Cmd.OpenApp, is Cmd.Weather, is Cmd.Call, is Cmd.WaCall -> heard != null
+            else -> false
+        }
     }
 
     fun pauseMs(raw: String, configured: Int, answering: Boolean = false): Long {

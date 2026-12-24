@@ -103,7 +103,7 @@ class CommandParserTest {
     )
     val wakeCases = listOf(
         "Hey, Skyla, open you tube." to "open you tube.", "nightfall. Hey, Skyla, turn on the flashlight." to "turn on the flashlight.", "La, open YouTube." to "open YouTube.",
-        "Hey Skylo, what time is it?" to "what time is it?", "K Skyla, tell me a joke" to "tell me a joke", "Hey Skyla." to "", "Hey Scala, call Mom" to "call Mom",
+        "Hey Skylo, what time is it?" to "what time is it?", "K Skyla, tell me a joke" to "tell me a joke", "Hey Skyla." to "", "Guyla, open YouTube" to "open YouTube", "Sky love open YouTube" to "open YouTube", "skaila torch on karo" to "torch on karo", "Hey Scala, call Mom" to "call Mom",
         "Okay, Skyler, what's the weather like today?" to "what's the weather like today?", "High Skyler" to ""
     )
     var pass = 0

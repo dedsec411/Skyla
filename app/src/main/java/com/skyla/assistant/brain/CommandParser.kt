@@ -3,7 +3,7 @@ package com.skyla.assistant.brain
 object CommandParser {
 
     private val wake = Regex("^(hey|hi|high|ok|okay|hello|yo|a|k)?\\s*(skyl[a-z']{1,4}|sky la|sky lah|schiler|schiller|skil[a-z]{1,3}|scala|kyla|kayla)\\b[\\s,]*")
-    private val wakeTokens = setOf("skyla", "skylar", "skyler", "skylah", "skila", "scala", "kyla", "kayla", "skylas", "schiller", "schiler", "skyller", "skylla", "skayla", "skilla")
+    private val wakeTokens = setOf("skyla", "skylar", "skyler", "skylah", "skila", "scala", "kyla", "kayla", "skylas", "schiller", "schiler", "skyller", "skylla", "skayla", "skilla", "skaila", "iskaila", "iskayla", "iskyla", "eskyla", "guyla", "gayla", "kaila", "caila", "sokyla", "skailaa", "skaela", "skeila")
     private val wakeTails = setOf("la", "lah", "lar", "ler", "yla", "kyla", "ah")
     private val firstWordFix = mapOf(
         "said" to "set", "sat" to "set", "sit" to "set", "sad" to "set", "sets" to "set",
@@ -26,7 +26,8 @@ object CommandParser {
         for (i in 0 until limit) {
             val w = norm[i]
             if (isWakeToken(w)) return words.drop(i + 1).joinToString(" ").trimStart(',', '.', '!', '?', ' ', ';')
-            if (w == "sky" && i + 1 < norm.size && norm[i + 1] in setOf("la", "lah", "lar", "ler", "lab")) {
+            if ((w == "sky" && i + 1 < norm.size && norm[i + 1] in setOf("la", "lah", "lar", "ler", "lab", "love", "low", "lo", "law", "lu", "laugh")) ||
+                (i < 2 && w == "guy" && i + 1 < norm.size && norm[i + 1] in setOf("la", "lah", "love", "law"))) {
                 return words.drop(i + 2).joinToString(" ").trimStart(',', '.', '!', '?', ' ', ';')
             }
         }

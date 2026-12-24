@@ -1,3 +1,10 @@
+## What's new in 2.2.0 (build 20)
+
+- Wake word: it now knows 16 ways of saying Skyla, including how Urdu and Hindi speakers say it. On 138 clips of synthetic Pakistani and Indian voices it caught 111, against 74 before, with no false triggers on 60 recorded commands.
+- Faster answers: room noise can't keep her waiting any more, the Urdu ear starts the moment you stop, and finished commands run without the extra pause. Replaying 74 real takes, the typical wait dropped by about 40 percent and none hung (3 did before).
+- The Urdu ear no longer reads the seconds before you spoke, skips outdated work and rests when the phone is low on memory.
+- If Android closes Skyla in the background, a notification says so and wakes her with one tap.
+
 ## What's new in 2.1.0 (build 19)
 
 - The Urdu ear was trained further on 74 takes recorded by the owner in Teach my voice. The recordings are not in this repository.
