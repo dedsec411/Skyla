@@ -1,3 +1,16 @@
+## What's new in 4.0.0 (build 24)
+
+- Her own Pakistani Urdu voice, built in, so Google's voice is no longer needed. About 7,600 words have their pronunciation spelled out, and Urdu and English now play at the same volume. Settings, Urdu voice switches back to Google.
+- Ammi Abbu mode: a big-button home screen, medicine reminders that ask again after 15 and 30 minutes unless you say "le li", and Madad. Madad counts down 8 seconds, then texts your location to the family list and calls the first person.
+- Ride mode: one large hands-free screen for the bike or car.
+- Student mode: timetable from a photo, and spoken quizzes from your notes.
+- Ramadan: sehri alarm and iftar countdown. Dates follow the calculated calendar, so the local moon sighting can differ by a day.
+- Cricket: live scores with your own free cricketdata.org key. Without one she searches the web.
+- Five colour themes, short "talk to Skyla" clips to share, and a second wake name, "Meri Jaan". Other names either missed too often or woke her by mistake.
+- Photos are read on the phone with Google ML Kit. Google says ML Kit may send usage and diagnostic data, not the photo.
+- Not tried on a phone: photo reading, the Madad text message, and how fast the new voice runs.
+- Before Skyla is sold: retrain the Urdu ear without the non-commercial voices (see 3.0.0), and settle eSpeak NG, which is GPL and is part of both voices.
+
 ## What's new in 3.1.0 (build 23)
 
 Fixes traced from a phone log of 2.3.

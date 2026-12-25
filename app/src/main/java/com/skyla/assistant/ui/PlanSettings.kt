@@ -186,7 +186,7 @@ fun UrduTalk() {
         }
     }
     if (engine == "skyla") {
-        Hint("My own Pakistani voice. It's built in and needs no internet.")
+        Hint("My own Pakistani voice. It's built in and needs no internet. Based on Aegis by Proxima AI, MIT licence.")
         return
     }
     val voices = remember(tick) { UrduVoice.voices() }

@@ -99,7 +99,8 @@ object SkylaVoice {
 
     private fun toPcm(samples: FloatArray, sr: Int): ShortArray {
         val pcm = ShortArray(samples.size + sr / 12)
-        for (k in samples.indices) pcm[k] = (samples[k].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+        val g = evenGain(samples)
+        for (k in samples.indices) pcm[k] = ((samples[k] * g).coerceIn(-1f, 1f) * 32767f).toInt().toShort()
         return pcm
     }
 
@@ -129,7 +130,7 @@ object SkylaVoice {
         return try {
             OfflineTts(context.assets, OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
-                    vits = OfflineTtsVitsModelConfig(model = "$URDU/voice.onnx", tokens = "$URDU/tokens.txt", dataDir = espeakDir(context), noiseScale = 0.6f, noiseScaleW = 0.7f),
+                    vits = OfflineTtsVitsModelConfig(model = "$URDU/voice.onnx", tokens = "$URDU/tokens.txt", dataDir = espeakDir(context), noiseScale = 0.4f, noiseScaleW = 0.7f, lengthScale = 1.05f),
                     numThreads = ttsThreads
                 ),
                 maxNumSentences = 1
