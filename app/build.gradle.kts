@@ -23,6 +23,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val small = providers.gradleProperty("skylaSmall").orNull == "true"
+
 android {
     namespace = "com.skyla.assistant"
     compileSdk = 36
@@ -83,6 +85,7 @@ android {
 
     androidResources {
         noCompress += listOf("onnx", "txt")
+        if (small) ignoreAssetsPatterns += listOf("!<dir>asr", "!<dir>voice", "!<file>speaker.onnx")
     }
 
     lint {
@@ -103,7 +106,7 @@ val joinEar = tasks.register<JoinEar>("joinEar") {
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(joinEar, JoinEar::outputDir)
+        if (!small) variant.sources.assets?.addGeneratedSourceDirectory(joinEar, JoinEar::outputDir)
     }
 }
 

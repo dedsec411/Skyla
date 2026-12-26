@@ -350,18 +350,19 @@ object SkylaVoice {
                 Prefs.voiceId = id
             }
             val engine = if (id == Prefs.VOICE_BUILTIN) {
+                val from = com.skyla.assistant.core.Models.from(context, com.skyla.assistant.core.Models.VOICE) ?: return false
                 val cfg = OfflineTtsConfig(
                     model = OfflineTtsModelConfig(
                         vits = OfflineTtsVitsModelConfig(
-                            model = "models/voice/voice.onnx",
-                            tokens = "models/voice/tokens.txt",
+                            model = from.at("models/voice/voice.onnx"),
+                            tokens = from.at("models/voice/tokens.txt"),
                             dataDir = data
                         ),
                         numThreads = ttsThreads
                     ),
                     maxNumSentences = 1
                 )
-                OfflineTts(context.assets, cfg)
+                OfflineTts(from.assets, cfg)
             } else {
                 val cfg = OfflineTtsConfig(
                     model = OfflineTtsModelConfig(

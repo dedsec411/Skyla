@@ -50,6 +50,7 @@ class SkylaNotificationListener : NotificationListenerService() {
     private val seen = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val waiting = HashMap<String, Runnable>()
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "skyla-scam").apply { isDaemon = true } }
 
     fun chats(): List<Chat> = try {
         (activeNotifications ?: emptyArray()).mapNotNull { runCatching { ChatInbox.read(it) }.getOrNull() }
@@ -59,7 +60,7 @@ class SkylaNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         com.skyla.assistant.actions.Watchman.quiet(4000)
-        if (sbn.packageName != packageName) runCatching { ScamWatch.look(this, sbn) }
+        if (Prefs.scamGuard && sbn.packageName != packageName) worker.execute { runCatching { ScamWatch.look(this, sbn) } }
         if (sbn.notification.category == Notification.CATEGORY_CALL && (Prefs.bikeMode || Prefs.callHelp != "off")) caller(sbn)
         if (!ChatInbox.handles(sbn.packageName)) return
         val chat = runCatching { ChatInbox.read(sbn) }.getOrNull() ?: return

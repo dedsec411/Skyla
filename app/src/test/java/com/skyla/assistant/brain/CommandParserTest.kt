@@ -90,7 +90,7 @@ class CommandParserTest {
         "open recent apps" to "Global\\(what=recents", "read my notifications" to "ReadNotifications", "clear notifications" to "ClearNotifications",
         "click send" to "Click\\(target=send", "tap on settings" to "Click\\(target=settings", "scroll down" to "Scroll\\(dir=down", "type hello how are you" to "TypeText\\(text=hello how are you",
         "what's on my screen" to "ReadScreen", "open wifi settings" to "OpenSettings\\(page=wifi", "settings" to "OpenSettings\\(page=\\)", "open settings" to "OpenSettings\\(page=\\)", "open phone settings" to "OpenSettings\\(page=\\)",
-        "good morning" to "Routine\\(name=morning", "good night" to "Routine\\(name=night", "focus mode" to "Routine\\(name=focus",
+        "good morning" to "Routine\\(name=morning", "good night" to "Routine\\(name=night", "focus mode" to "Focus\\(op=start",
         "stop listening" to "Control\\(what=wake_off", "stop" to "Control\\(what=quiet", "repeat that" to "Control\\(what=repeat", "change your voice" to "Control\\(what=voice", "set your wallpaper" to "Control\\(what=wallpaper",
         "my name is wasiq" to "SetName\\(name=Wasiq", "call me boss" to "SetName\\(name=Boss", "what's my name" to "Chat\\(kind=myname",
         "hi" to "Chat\\(kind=greet", "how are you" to "Chat\\(kind=howareyou", "thank you" to "Chat\\(kind=thanks", "tell me a joke" to "Chat\\(kind=joke", "who are you" to "Chat\\(kind=whoareyou",

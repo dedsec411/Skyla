@@ -46,7 +46,7 @@ object Party {
     private val games = mapOf(
         "truth" to Regex("truth (?:or|and|ya) dare|truth dare|sach (?:ya|aur) (?:himmat|dare)|sach himmat"),
         "quiz" to Regex("team quiz|party quiz|family quiz|quiz game"),
-        "bait" to Regex("bait ?bazi|bayt ?bazi|bet ?bazi|baith ?bazi|shayari ka muqabla|sher o shayari"),
+        "bait" to Regex("(?:bait|bayt|bet|baith) ?ba[zj]i|shayari ka muqabla|sher o shayari"),
         "roast" to Regex("roast (?:battle|game|muqabla)|roast ka muqabla|jugat ?bazi")
     )
     private val frame = Regex("^(?:(?:chalo |let'?s |lets |start |play |open |khelo )*)(?:(?:party|dost|dosti|game night|mehfil)(?: (?:mode|night|time|game|games))|%s)(?: (?:on|shuru|shuru karo|khelte hain|khelo|khelein|kholo|lagao|chalao|karo|mode|game|khelna hai))*$".replace("%s", games.values.joinToString("|") { it.pattern }))

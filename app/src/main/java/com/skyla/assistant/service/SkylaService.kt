@@ -59,6 +59,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         const val ACTION_ASK = "com.skyla.ASK"
         const val ACTION_CARE = "com.skyla.CARE"
         const val ACTION_CHAT = "com.skyla.CHAT"
+        const val ACTION_EARS = "com.skyla.EARS"
         const val ACTION_RING = "com.skyla.RING"
         const val ACTION_RING_OVER = "com.skyla.RING_OVER"
         const val ACTION_TEACH = "com.skyla.TEACH"
@@ -229,12 +230,34 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
     private var ringing: com.skyla.assistant.access.CallDesk.Ring? = null
     private var ringTries = 0
 
+    private fun newEars(tries: Int) {
+        if (!isIdleMode() || inCall() || ringing != null) {
+            if (tries < 60) handler.postDelayed({ newEars(tries + 1) }, 5000)
+            return
+        }
+        SkylaLog.add("ENGINE", "loading the new downloads")
+        val old = engine
+        turn++
+        SkylaState.set(Mode.LOADING)
+        kotlin.concurrent.thread(name = "skyla-new-ears") {
+            old.stop()
+            handler.post {
+                if (!running) return@post
+                engine = ListenEngine(this, this)
+                engine.start()
+                SkylaVoice.reload(this)
+                SkylaState.set(Mode.WAKE)
+                goIdle()
+            }
+        }
+    }
+
     private fun onPhone(): Boolean = getSystemService(AudioManager::class.java)?.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
 
     private fun startRing() {
         val desk = com.skyla.assistant.access.CallDesk
         val r = desk.ring ?: return
-        if (VoiceEnrollment.active || onPhone() || ringing != null) return
+        if (VoiceEnrollment.active || onPhone() || ringing != null || Prefs.callHelp == "off" && !Prefs.bikeMode) return
         if (Prefs.callHelp == "headphones" && !Prefs.bikeMode && !privateAudio()) return
         live?.let {
             live = null
@@ -543,6 +566,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 respond(Reply(q, expectReply = true), turn)
             }
             ACTION_CHAT -> intent.getStringExtra(EXTRA_TEXT)?.let { announce(it, 0) }
+            ACTION_EARS -> newEars(0)
             ACTION_RING -> startRing()
             ACTION_RING_OVER -> endRing("the call stopped ringing")
             ACTION_TEACH -> intent.getStringExtra(EXTRA_TEXT)?.let { name ->

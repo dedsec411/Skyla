@@ -5,7 +5,7 @@ import java.util.Calendar
 object Focus {
     private const val STUDY = "(?:parhna|padhna|parna|parhai|padhai|parhayi|study|focus|kaam|assignment)"
     private val hours = mapOf("ek" to 1, "aik" to 1, "do" to 2, "teen" to 3, "chaar" to 4, "char" to 4, "paanch" to 5, "panch" to 5, "chay" to 6, "chhe" to 6, "saat" to 7, "aath" to 8, "nau" to 9, "das" to 10, "gyarah" to 11, "barah" to 12)
-    private val amounts = hours + mapOf("adha" to 0, "aadha" to 0, "dedh" to 0, "derh" to 0, "dhai" to 0, "pandrah" to 15, "bees" to 20, "pachees" to 25, "tees" to 30, "chalees" to 40, "paintalees" to 45, "pachaas" to 50, "pachas" to 50, "saath" to 60)
+    private val amounts = hours + mapOf("adha" to 0, "aadha" to 0, "dedh" to 0, "derh" to 0, "dhai" to 0, "pandrah" to 15, "bees" to 20, "pachees" to 25, "tees" to 30, "chalees" to 40, "paintalees" to 45, "pentalees" to 45, "paintalis" to 45, "pachaas" to 50, "pachas" to 50, "saath" to 60)
     private val num = "(\\d{1,3}|${amounts.keys.joinToString("|")})"
     private val lead = "(?:(?:mujhe|mujh ko|maine|main ne|ab|aaj|chalo|acha|mein|main) )*"
     private val tail = "(?: (?:hai|he|hoon|hun|karni hai|karna hai|karunga|karungi|karoonga|karoongi|karni|karna|karo|karein|shuru|shuru karo|mode|mode on|on|kar do|time|laga do|lagao|dunga))*"

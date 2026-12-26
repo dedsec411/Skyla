@@ -44,6 +44,7 @@ object Reflex {
         var t = CommandParser.clean(heard)
         repeat(2) { t = t.replace(lead, "").replace(end, "") }
         if (t.isBlank() || t.split(" ").size > 7) return null
+        if (Pehra.parse(t) == Cmd.Guard("find")) return Cmd.Guard("find")
         if (calling.matches(t)) {
             val c = RomanUrdu.translate(t, guess = false)?.takeIf { it.sure && it.score >= 0.95f }?.let { CommandParser.parse(it.english) }
             val who = (c as? Cmd.Call)?.who ?: (c as? Cmd.WaCall)?.who ?: return null

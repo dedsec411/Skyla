@@ -114,6 +114,7 @@ object HomeBook {
 
     fun result(): String {
         val done = ((minOf(System.currentTimeMillis(), Prefs.focusUntil) - Prefs.focusFrom) / 60_000L).toInt().coerceIn(0, 480)
+        if (done < 5) return "That was over before it began!"
         return "You studied for $done minutes. " + when (val n = Prefs.focusCaught) {
             0 -> "You never opened a blocked app. I'm proud of you!"
             else -> "I caught you $n ${if (n == 1) "time" else "times"}."

@@ -239,6 +239,9 @@ fun SetupScreen(tick: Int, onDone: () -> Unit) {
                     SkyField(city, "Your city (for weather)") { city = it; Prefs.homeCity = it }
                 }
             }
+            if (com.skyla.assistant.core.Models.small(ctx)) item {
+                Section("DOWNLOADS") { PackSettings() }
+            }
             items(items) { SetupCard(it) }
             item {
                 val micOk = hasPerm(ctx, Manifest.permission.RECORD_AUDIO)

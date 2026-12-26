@@ -23,7 +23,6 @@ object Siren {
     @Volatile var playing = false
         private set
     @Volatile var due = false
-    private var track: AudioTrack? = null
 
     internal fun wave(tune: Tune): ShortArray {
         val seconds = when (tune) {
@@ -66,26 +65,38 @@ object Siren {
             if (am.getStreamVolume(AudioManager.STREAM_ALARM) < want) runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, want, 0) }
         }
         loud()
-        try {
-            val pcm = wave(tune)
-            val t = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(pcm.size * 2)
-                .build()
-            t.write(pcm, 0, pcm.size)
-            t.setLoopPoints(0, pcm.size, -1)
-            t.play()
-            track = t
-        } catch (e: Throwable) {
-            SkylaLog.error("SIREN", e)
-        }
+        val end = android.os.SystemClock.elapsedRealtime() + forMs
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+            var t: AudioTrack? = null
+            try {
+                val pcm = wave(tune)
+                val room = maxOf(AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE / 2)
+                t = AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setBufferSizeInBytes(room)
+                    .build()
+                t.play()
+                var at = 0
+                while (mine == turn && android.os.SystemClock.elapsedRealtime() < end) {
+                    val n = t.write(pcm, at, minOf(RATE / 10, pcm.size - at))
+                    if (n <= 0) break
+                    at = (at + n) % pcm.size
+                }
+            } catch (e: Throwable) {
+                SkylaLog.error("SIREN", e)
+            } finally {
+                runCatching { t?.pause() }
+                runCatching { t?.flush() }
+                runCatching { t?.release() }
+            }
+        }, "skyla-siren-sound").start()
         Thread({
             val vib = app.getSystemService(Vibrator::class.java)
             val cm = app.getSystemService(CameraManager::class.java)
             val lamp = if (!light) null else runCatching { cm?.cameraIdList?.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
-            val end = android.os.SystemClock.elapsedRealtime() + forMs
             var on = false
             var n = 0
             while (mine == turn && android.os.SystemClock.elapsedRealtime() < end) {
@@ -107,11 +118,6 @@ object Siren {
 
     private fun halt() {
         turn++
-        track?.let {
-            runCatching { it.pause() }
-            runCatching { it.release() }
-        }
-        track = null
     }
 
     @Synchronized fun stop(ctx: Context) {

@@ -458,3 +458,4 @@ Party time! Add your names and pick a game. => Chalo party shuru! Sab ke naam li
 Let me see how much you used your phone. => Zara dekhoon to, kitna phone chalaya hai!
 Your Ammi report is ready. => Ammi ki report tayyar hai. Himmat hai to dekh lo!
 It has several signs of a scam. Don't send money, open links or share a code. => Is mein fraud ki kai nishaniyan hain. Paise na bhejein, link na kholein, code na dein.
+That was over before it began! => Ye to shuru hone se pehle hi khatam ho gaya!

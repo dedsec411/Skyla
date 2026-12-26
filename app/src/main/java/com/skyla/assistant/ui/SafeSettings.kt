@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,6 +37,8 @@ import com.skyla.assistant.actions.HushAlarms
 import com.skyla.assistant.actions.PlannerAlarms
 import com.skyla.assistant.brain.Hush
 import com.skyla.assistant.brain.PowerCuts
+import com.skyla.assistant.core.ModelFetch
+import com.skyla.assistant.core.Models
 import com.skyla.assistant.core.Prefs
 import com.skyla.assistant.service.SkylaService
 import com.skyla.assistant.ui.theme.Sky
@@ -183,5 +188,54 @@ fun HushSettings() {
             Prefs.hushSilent = true
             if (ctx.getSystemService(android.app.NotificationManager::class.java)?.isNotificationPolicyAccessGranted != true) runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
         }
+    }
+}
+
+private val packNames = linkedMapOf(
+    Models.URDU to ("Full Urdu ear" to "Understands any Urdu sentence, names and messages."),
+    Models.ENGLISH to ("English ear" to "Understands English."),
+    Models.VOICE to ("English voice" to "My own voice in English. Urdu already works."),
+    Models.LOCK to ("Voice lock" to "Lets me answer only to you.")
+)
+
+@Composable
+fun PackSettings() {
+    val ctx = LocalContext.current
+    val now by ModelFetch.state.collectAsState()
+    var onData by remember { mutableStateOf(Prefs.fetchOnData) }
+    val missing = remember(now.ready, now.running) { Models.missing(ctx) }
+    fun get(p: List<String>) = ModelFetch.start(ctx, p, onData) { if (SkylaService.running) SkylaService.send(ctx, SkylaService.ACTION_EARS) }
+    if (missing.isEmpty()) {
+        Small("Everything is downloaded. It all works without internet now.")
+        return
+    }
+    Small("This is the small install. Quick Urdu commands already work. Download the rest once and it works without internet.")
+    for ((id, about) in packNames) {
+        val have = id !in missing
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Text("${about.first}, ${Models.size(ctx, id) / 1_000_000} MB", fontFamily = Sky.Rajdhani, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Sky.Text)
+                Small(about.second)
+            }
+            if (have) Text("READY", fontFamily = Sky.Orbitron, fontSize = 10.sp, color = Sky.Good)
+            else if (!now.running) SkyButton("Get") { get(listOf(id)) }
+        }
+    }
+    if (now.running) {
+        val part = if (now.total > 0) (now.done.toFloat() / now.total).coerceIn(0f, 1f) else 0f
+        Small("${packNames[now.pack]?.first ?: ""}: ${now.done / 1_000_000} of ${now.total / 1_000_000} MB")
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).background(Sky.PanelHi)) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(part).height(8.dp).background(Sky.Electric))
+        }
+        Spacer(Modifier.height(8.dp))
+        SkyButton("Stop") { ModelFetch.halt() }
+    } else {
+        SkyButton("Get all, ${missing.sumOf { Models.size(ctx, it) } / 1_000_000} MB") { get(missing) }
+    }
+    if (now.note.isNotBlank()) Small(now.note)
+    ToggleRow("Use mobile data too", "Off means Wi-Fi only.", onData) {
+        onData = it
+        Prefs.fetchOnData = it
     }
 }

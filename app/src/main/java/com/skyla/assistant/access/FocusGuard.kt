@@ -31,7 +31,7 @@ object FocusGuard {
     fun blocked(ctx: Context): Set<String> = Prefs.focusApps.split(",").filter { it.isNotBlank() }.toSet().ifEmpty { tempting(ctx).map { it.first }.toSet() }.filter { Focus.mayBlock(it) }.toSet()
 
     @Volatile private var list: Set<String> = emptySet()
-    private var shownAt = 0L
+    private var shownAt = -10_000L
 
     fun start(ctx: Context, until: Long) {
         list = blocked(ctx)

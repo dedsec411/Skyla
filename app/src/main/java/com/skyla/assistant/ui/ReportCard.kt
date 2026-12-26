@@ -16,7 +16,7 @@ import com.skyla.assistant.brain.Ammi
 
 object ReportCard {
     const val W = 1080
-    const val H = 1500
+    const val H = 1920
     private const val GREEN = 0xFF1E5B44.toInt()
     private const val INK = 0xFF223A73.toInt()
     private const val RED = 0xFFC2281C.toInt()
@@ -66,26 +66,26 @@ object ReportCard {
         v.drawRect(36f, 36f, W - 36f, H - 36f, line.apply { strokeWidth = 7f })
         v.drawRect(50f, 50f, W - 50f, H - 50f, line.apply { strokeWidth = 2f })
 
-        text("AMMI GRAMMAR SCHOOL", W / 2f, 128f, 52f, bold, GREEN, Paint.Align.CENTER, 900f)
-        text("Haftawar Report Card  ·  Mazmoon: Mobile Phone", W / 2f, 176f, 29f, print, GREEN, Paint.Align.CENTER, 900f)
+        text("AMMI GRAMMAR SCHOOL", W / 2f, 142f, 58f, bold, GREEN, Paint.Align.CENTER, 900f)
+        text("Haftawar Report Card  ·  Mazmoon: Mobile Phone", W / 2f, 196f, 30f, print, GREEN, Paint.Align.CENTER, 900f)
         line.strokeWidth = 3f
-        v.drawLine(84f, 204f, W - 84f, 204f, line)
+        v.drawLine(84f, 228f, W - 84f, 228f, line)
 
-        text("Naam", 90f, 268f, 28f, print, GREEN)
-        text(c.name, 190f, 270f, 50f, hand, INK, room = 380f)
-        v.drawLine(182f, 282f, 580f, 282f, line.apply { strokeWidth = 1.6f })
-        text("Muddat", 610f, 268f, 28f, print, GREEN)
-        text("${c.span} din", 730f, 270f, 46f, hand, INK, room = 240f)
-        v.drawLine(720f, 282f, W - 90f, 282f, line)
+        text("Naam", 90f, 308f, 30f, print, GREEN)
+        text(c.name, 190f, 310f, 54f, hand, INK, room = 380f)
+        v.drawLine(182f, 324f, 580f, 324f, line.apply { strokeWidth = 1.6f })
+        text("Muddat", 606f, 308f, 30f, print, GREEN)
+        text("${c.span} din", 736f, 310f, 50f, hand, INK, room = 240f)
+        v.drawLine(724f, 324f, W - 90f, 324f, line)
 
-        val top = 322f
-        val row = 118f
+        val top = 372f
+        val row = 132f
         val rows = c.rows
-        val foot = top + 58f + row * 5
-        v.drawRect(84f, top, W - 84f, top + 58f, Paint().apply { color = 0x221E5B44 })
+        val foot = top + 62f + row * 5
+        v.drawRect(84f, top, W - 84f, top + 62f, Paint().apply { color = 0x221E5B44 })
         line.strokeWidth = 2.4f
         v.drawRect(84f, top, W - 84f, foot, line)
-        v.drawLine(84f, top + 58f, W - 84f, top + 58f, line)
+        v.drawLine(84f, top + 62f, W - 84f, top + 62f, line)
         val x1 = 372f
         val x2 = 596f
         v.drawLine(x1, top, x1, foot, line)
@@ -95,37 +95,37 @@ object ReportCard {
         text("AMMI KE REMARKS", x2 + 20f, top + 40f, 25f, bold, GREEN)
         line.strokeWidth = 1.4f
         for (i in 0 until 5) {
-            val y = top + 58f + row * i
+            val y = top + 62f + row * i
             if (i > 0) v.drawLine(84f, y, W - 84f, y, line)
             val it = rows.getOrNull(i) ?: continue
-            text(it.subject, 102f, y + 74f, 46f, hand, INK, room = 256f)
-            text(it.time, x1 + 16f, y + 74f, 42f, hand, INK, room = 196f)
-            block(it.remark, x2 + 16f, y + 12f, (W - 84 - x2 - 30).toInt(), 38f, hand, RED, 2)
+            text(it.subject, 102f, y + 84f, 48f, hand, INK, room = 256f)
+            text(it.time, x1 + 16f, y + 84f, 43f, hand, INK, room = 196f)
+            block(it.remark, x2 + 16f, y + 18f, (W - 84 - x2 - 30).toInt(), 40f, hand, RED, 2)
         }
 
-        var y = foot + 62f
-        text("Kul waqt", 90f, y, 28f, print, GREEN)
-        text(c.total, 216f, y + 2f, 50f, hand, INK, room = 340f)
-        text("Rozana", 90f, y + 64f, 28f, print, GREEN)
-        text(c.perDay, 216f, y + 66f, 50f, hand, INK, room = 340f)
+        val y = foot + 84f
+        text("Kul waqt", 90f, y, 30f, print, GREEN)
+        text(c.total, 236f, y + 2f, 56f, hand, INK, room = 350f)
+        text("Rozana", 90f, y + 76f, 30f, print, GREEN)
+        text(c.perDay, 236f, y + 78f, 56f, hand, INK, room = 350f)
 
         val left = 90f
-        val base = y + 196f
+        val base = y + 252f
         val most = (c.days.maxOrNull() ?: 1L).coerceAtLeast(3_600_000L).toFloat()
         val bar = Paint(Paint.ANTI_ALIAS_FLAG)
         val today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
         val names = listOf("Itw", "Pir", "Mng", "Bdh", "Jmr", "Jum", "Hft")
         for (i in 0..6) {
-            val h = 96f * c.days[i] / most
-            val x = left + i * 66f
+            val h = 122f * c.days[i] / most
+            val x = left + i * 70f
             bar.color = if (c.days[i] == c.days.max() && h > 0) RED else GREEN
-            v.drawRect(x, base - h, x + 42f, base, bar)
-            text(names[(today - 1 + i + 1) % 7], x + 21f, base + 28f, 21f, print, GREEN, Paint.Align.CENTER)
+            v.drawRect(x, base - h, x + 46f, base, bar)
+            text(names[(today - 1 + i + 1) % 7], x + 23f, base + 32f, 23f, print, GREEN, Paint.Align.CENTER)
         }
-        v.drawLine(left - 8f, base, left + 7 * 66f - 10f, base, line)
+        v.drawLine(left - 8f, base, left + 7 * 70f - 14f, base, line)
 
         v.save()
-        v.rotate(-9f, 800f, y + 88f)
+        v.rotate(-9f, 800f, y + 104f)
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = RED
@@ -136,23 +136,22 @@ object ReportCard {
         for (k in 0..80) {
             val a = -1.9 + k * 0.088
             val grow = 1f + 0.05f * kotlin.math.sin(k * 0.23f) + k * 0.0009f
-            val px = 800f + (168f * grow * kotlin.math.cos(a)).toFloat()
-            val py = y + 88f + (112f * grow * kotlin.math.sin(a)).toFloat()
+            val px = 800f + (182f * grow * kotlin.math.cos(a)).toFloat()
+            val py = y + 104f + (132f * grow * kotlin.math.sin(a)).toFloat()
             if (k == 0) loop.moveTo(px, py) else loop.lineTo(px, py)
         }
         v.drawPath(loop, ring)
-        text(c.grade, 800f, y + 88f + (if (c.grade.length > 2) 42f else 54f), if (c.grade.length > 2) 124f else 158f, hand, RED, Paint.Align.CENTER, 290f)
+        text(c.grade, 800f, y + 104f + (if (c.grade.length > 2) 46f else 62f), if (c.grade.length > 2) 136f else 182f, hand, RED, Paint.Align.CENTER, 290f)
         v.restore()
 
-        y = base + 66f
-        for (n in c.notes.take(2)) y += block("• $n", 90f, y, W - 180, 33f, hand, INK, 2) + 6f
-        val sign = H - 176f
-        block(c.verdict, 90f, maxOf(y + 8f, sign - 30f), 640, 46f, hand, RED, 2)
+        var at = base + 78f
+        for (n in c.notes.take(2)) at += block("• $n", 90f, at, W - 180, 36f, hand, INK, 1) + 12f
+        block(c.verdict, 90f, maxOf(at + 14f, H - 300f), 620, 54f, hand, RED, 2)
         line.strokeWidth = 2f
-        v.drawLine(760f, H - 118f, W - 90f, H - 118f, line)
-        text("Ammi", 875f, H - 128f, 60f, hand, INK, Paint.Align.CENTER)
-        text("Dastakhat", 875f, H - 86f, 23f, print, GREEN, Paint.Align.CENTER)
-        text("Skyla ne banaya", 90f, H - 72f, 23f, print, 0xFF7C8A78.toInt())
+        v.drawLine(742f, H - 146f, W - 90f, H - 146f, line)
+        text("Ammi", 866f, H - 160f, 72f, hand, INK, Paint.Align.CENTER)
+        text("Dastakhat", 866f, H - 110f, 26f, print, GREEN, Paint.Align.CENTER)
+        text("Skyla ne banaya", 90f, H - 72f, 24f, print, 0xFF7C8A78.toInt())
         return bmp
     }
 }

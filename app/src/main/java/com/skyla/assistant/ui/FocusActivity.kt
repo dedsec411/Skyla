@@ -84,7 +84,7 @@ class FocusActivity : ComponentActivity() {
                     Text("minute baqi  ·  ${Prefs.focusCaught} dafa pakre gaye", fontFamily = Sky.Rajdhani, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color(0xFFD6C4B8), textAlign = TextAlign.Center)
                 }
             }
-            BigButton("Theek hai, parhta hoon", Modifier.fillMaxWidth(), Color(0xFF166534)) { home() }
+            BigButton("Theek hai, wapas parhai", Modifier.fillMaxWidth(), Color(0xFF166534)) { home() }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigButton("5 minute break", Modifier.weight(1f), Color(0xFF3B2A20)) {
                     FocusGuard.rest(this@FocusActivity, 5)

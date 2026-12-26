@@ -323,13 +323,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ToggleRow("Say \"Yes?\" when called", "Off is faster: I beep and listen straight away.", yes) { yes = it; Prefs.wakeReply = it }
                 ToggleRow("Keep talking", "After each answer I keep listening until you say thanks, go quiet or open an app.", talk) { talk = it; Prefs.keepTalking = it }
                 var urdu by remember { mutableStateOf(Prefs.romanUrdu) }
-                ToggleRow("Roman Urdu commands", "Skyla has a second ear trained for Urdu. Say things like \"ammi ko call karo\", \"torch on karo\" or \"whatsapp kholo\". I still answer in English.", urdu) { urdu = it; Prefs.romanUrdu = it }
+                ToggleRow("Roman Urdu commands", "Skyla has a second ear trained for Urdu. Say things like \"ammi ko call karo\", \"torch on karo\" or \"whatsapp kholo\". Choose my language under Urdu replies.", urdu) { urdu = it; Prefs.romanUrdu = it }
                 ToggleRow("Ask before calling", "Off: I call straight away when I'm sure of the name. I always check when I'm not.", askCall) { askCall = it; Prefs.confirmCalls = it }
             }
 
             Section("CLASSES AND DEADLINES") { ClassPlanner() }
 
             Section("URDU REPLIES") { UrduTalk() }
+
+            if (com.skyla.assistant.core.Models.small(ctx)) Section("DOWNLOADS") { PackSettings() }
 
             Section("SAFETY AND CALLS") { SafetySettings() }
 

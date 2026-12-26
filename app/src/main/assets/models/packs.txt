@@ -1,0 +1,12 @@
+https://raw.githubusercontent.com/dedsec411/Skyla/937620ba1d42aeab55e8297a2c54151da242d70b/
+urdu	models/urdu/model.onnx	ear/model.part00	48000000	bcd68c74b408299a39bc875ea441273d7950eb4f1f68e3cad0d24ce1d2951efe
+urdu	models/urdu/model.onnx	ear/model.part01	48000000	3f25e02330dc0a2404566e1e2a3dde3fb3574e3cf9aa791621aa642e067ae47f
+urdu	models/urdu/model.onnx	ear/model.part02	32909494	cbf1f2c88cb8af58a6b09fe2e4de5b9ee96e76577be5a0fa7b53514d32c753f4
+urdu	models/urdu/tokens.txt	app/src/main/assets/models/urdu/tokens.txt	2700	152e58dc9469feb8f74fb006245616ad7cd91b3f7a5ace72ec53f970db10c981
+english	models/asr/tokens.txt	app/src/main/assets/models/asr/tokens.txt	6310	396dbeb5f4858875690716084f54e90d339679d0ba3e6b5b584f3d7589254d2d
+english	models/asr/decoder.onnx	app/src/main/assets/models/asr/decoder.onnx	617488	455ba38466fce8d5a57e7db68a323b684079ca4d9e1dd93a740d9b2429aae3b1
+english	models/asr/joiner.onnx	app/src/main/assets/models/asr/joiner.onnx	336817	d406f616736350e2a7df3e39398b78eb2fc1a2ca6973a19d3853fa3227e25b52
+english	models/asr/encoder.onnx	app/src/main/assets/models/asr/encoder.onnx	70092599	d4881c57449d581e0770fd53fa66c2fdc6cd167d92ece7c715e603defc96d9d4
+voice	models/voice/tokens.txt	app/src/main/assets/models/voice/tokens.txt	954	620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a
+voice	models/voice/voice.onnx	app/src/main/assets/models/voice/voice.onnx	63201425	6d8b3711715f17f29b9f0ded97571924ead9a06e300bfdf3680b014a51ddc9e5
+lock	models/speaker.onnx	app/src/main/assets/models/speaker.onnx	29596979	98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5

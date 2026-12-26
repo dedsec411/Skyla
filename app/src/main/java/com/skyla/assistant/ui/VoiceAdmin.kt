@@ -98,6 +98,10 @@ internal fun VoiceAdmin(enabled: Boolean, onChanged: (Boolean) -> Unit) {
     fun authorize(deleting: Boolean, watch: Boolean = false) {
         if (busy || VoiceEnrollment.active) return
         if (watch && !Prefs.ownerVoiceEnabled) return
+        if (!deleting && !com.skyla.assistant.core.Models.has(ctx, com.skyla.assistant.core.Models.LOCK)) {
+            message = "Get \"Voice lock\" under Downloads in settings first."
+            return
+        }
         if (watch && !deleting && !ArmourAudio.enabled(ctx)) {
             message = "Turn on Bluetooth mic and speaker in Zero Armour first."
             return

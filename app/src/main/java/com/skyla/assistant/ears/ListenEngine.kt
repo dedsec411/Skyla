@@ -200,8 +200,13 @@ class ListenEngine(context: Context, private val listener: Listener) {
     }
 
     private fun urduFinal(): String = try {
-        if (early == null) startEarly()
-        early?.get(4, java.util.concurrent.TimeUnit.SECONDS).orEmpty()
+        if (!urduEar.installed) {
+            quickEar.prepare()
+            quickEar.hear(saidSoFar())
+        } else {
+            if (early == null) startEarly()
+            early?.get(4, java.util.concurrent.TimeUnit.SECONDS).orEmpty()
+        }
     } catch (_: java.util.concurrent.TimeoutException) {
         SkylaLog.add("URDU", "took too long, used the main ear")
         ""
@@ -307,7 +312,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
     }
 
     private fun embedding(pcm: FloatArray): FloatArray? {
-        val model = speaker ?: SpeakerEmbeddingExtractor(ctx.assets).also { speaker = it }
+        val model = speaker ?: (com.skyla.assistant.core.Models.from(ctx, com.skyla.assistant.core.Models.LOCK) ?: return null).let { SpeakerEmbeddingExtractor(it.assets, it.at("models/speaker.onnx")) }.also { speaker = it }
         return model.embedding(pcm)
     }
 
@@ -374,22 +379,27 @@ class ListenEngine(context: Context, private val listener: Listener) {
     }
 
     private fun buildAsr() {
+        val from = com.skyla.assistant.core.Models.from(ctx, com.skyla.assistant.core.Models.ENGLISH)
+        if (from == null) {
+            SkylaLog.add("ENGINE", "no english ear on this phone yet, using the quick ear")
+            return
+        }
         val cfg = OnlineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
             modelConfig = OnlineModelConfig(
                 transducer = OnlineTransducerModelConfig(
-                    encoder = "models/asr/encoder.onnx",
-                    decoder = "models/asr/decoder.onnx",
-                    joiner = "models/asr/joiner.onnx"
+                    encoder = from.at("models/asr/encoder.onnx"),
+                    decoder = from.at("models/asr/decoder.onnx"),
+                    joiner = from.at("models/asr/joiner.onnx")
                 ),
-                tokens = "models/asr/tokens.txt",
+                tokens = from.at("models/asr/tokens.txt"),
                 numThreads = 2,
                 modelType = "zipformer2"
             ),
             enableEndpoint = false,
             decodingMethod = "greedy_search"
         )
-        asr = OnlineRecognizer(ctx.assets, cfg)
+        asr = OnlineRecognizer(from.assets, cfg)
     }
 
     private fun buildVad() {
@@ -742,7 +752,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     }
                 } else if (ph == Phase.COMMAND) {
                     val crms = sqrt(acc / samples.size.coerceAtLeast(1))
-                    if (asr == null) {
+                    if (asr == null && !loadCommands.isDone) {
                         try {
                             loadCommands.get()
                         } catch (t: Throwable) {
@@ -751,13 +761,13 @@ class ListenEngine(context: Context, private val listener: Listener) {
                             continue
                         }
                     }
-                    val a = asr ?: continue
+                    val a = asr
                     val v = vad ?: continue
                     val now = android.os.SystemClock.elapsedRealtime()
-                    if (newCommand || asrStream == null) {
+                    if (newCommand || a != null && asrStream == null) {
                         newCommand = false
                         asrStream?.release()
-                        asrStream = a.createStream()
+                        asrStream = a?.createStream()
                         v.reset()
                         v.clear()
                         speakerGate.reset()
@@ -788,7 +798,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         }
                         pendingReplay?.let { rep ->
                             if (rep.isNotEmpty()) {
-                                asrStream!!.acceptWaveform(rep, SAMPLE_RATE)
+                                asrStream?.acceptWaveform(rep, SAMPLE_RATE)
                                 keepSaid(rep.copyOfRange((rep.size - LEAD).coerceAtLeast(0), rep.size), true)
                                 leadSize = saidSize
                             }
@@ -864,8 +874,8 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         speechEnded = ended
                         tailPadded = false
                     }
-                    val s = asrStream!!
-                    s.acceptWaveform(input, SAMPLE_RATE)
+                    val s = asrStream
+                    s?.acceptWaveform(input, SAMPLE_RATE)
                     if (Prefs.romanUrdu) {
                         keepSaid(input, vadSeen || commandFromWake && now - cmdStart < 900L)
                         if (acceptedSpeech && !ended) dropEarly()
@@ -877,11 +887,11 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     // confirmed silence, expose its pending words without waiting to
                     // record a whole chunk of quiet. Real silence still controls dispatch.
                     if (reflex.isEmpty() && speechEnded && !tailPadded && !answering && now - lastVoice >= 150L) {
-                        s.acceptWaveform(decoderTail, SAMPLE_RATE)
+                        s?.acceptWaveform(decoderTail, SAMPLE_RATE)
                         tailPadded = true
                     }
-                    while (reflex.isEmpty() && a.isReady(s)) a.decode(s)
-                    val raw = a.getResult(s).text.trim()
+                    while (reflex.isEmpty() && a != null && s != null && a.isReady(s)) a.decode(s)
+                    val raw = if (a != null && s != null) a.getResult(s).text.trim() else ""
                     val shown = if (commandFromWake) CommandParser.stripWake(raw) else raw
                     if (raw != lastText) {
                         // Decoder chunks can finish long after the last syllable.
@@ -920,10 +930,10 @@ class ListenEngine(context: Context, private val listener: Listener) {
                             SkylaLog.words("quick ear", reflex)
                             continue
                         }
-                        if (!tailPadded) s.acceptWaveform(decoderTail, SAMPLE_RATE)
-                        s.inputFinished()
-                        while (a.isReady(s)) a.decode(s)
-                        val fin = if (elapsed >= 20_000 && !settled || commandFromWake && !speechSeen) "" else a.getResult(s).text.trim()
+                        if (!tailPadded) s?.acceptWaveform(decoderTail, SAMPLE_RATE)
+                        s?.inputFinished()
+                        while (a != null && s != null && a.isReady(s)) a.decode(s)
+                        val fin = if (a == null || s == null || elapsed >= 20_000 && !settled || commandFromWake && !speechSeen) "" else a.getResult(s).text.trim()
                         lastLoudness = (peak * 1000).toInt()
                         lastHadSpeech = speechSeen
                         val fromWake = commandFromWake
@@ -941,7 +951,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                             if (fromWake) CommandParser.stripWake(fin) else fin, if (fromWake) CommandParser.stripWake(urdu) else urdu, dictating
                         ) { who -> score(who) }
                         SkylaLog.add("HEARD", "${elapsed} ms, ${if (speechSeen) "speech" else "no speech"}, loudness ${(peak * 1000).toInt()}, ${if (quick) "plain english" else "then waited ${android.os.SystemClock.elapsedRealtime() - asked} ms"}")
-                        lastEar = if (urdu.isBlank() || chosen == fin) "english ear" else "urdu ear"
+                        lastEar = if (urdu.isBlank() || chosen == fin) "english ear" else if (urduEar.installed) "urdu ear" else "quick ear, full"
                         SkylaLog.words("english ear", fin)
                         SkylaLog.words("urdu ear", urdu)
                         asrStream?.release()

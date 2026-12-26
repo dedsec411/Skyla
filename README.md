@@ -1,3 +1,21 @@
+## What's new in 6.0.0 (build 27)
+
+Ten features for everyday life in Pakistan, and a small install. All of it was tested on a simulated phone. None of it has run on a real one yet.
+
+- "Skyla, kahan ho?": she answers, then rings on the alarm volume with the torch and vibration for 30 seconds, even on silent and with the phone locked. Say "Skyla" again or tap to stop.
+- "Skyla, pehra do": put the phone down and it locks. If someone moves it or pulls the charger she beeps for 5 seconds, then sounds a siren for a minute and goes back on guard. Unlocking stops it. It needs a screen lock, and nothing can stop a thief from switching the phone off.
+- Quiet phone at jamaat: goes to vibrate (or silent) at the times you set for your mosque and comes back by itself. Friday Zuhr stays quiet for an hour.
+- Fraud guard: checks SMS and WhatsApp notifications on the phone and warns about code requests, prizes, fake BISP messages, blocked accounts, parcel fees and remote-control apps. It also warns if a code arrives while you are on a call. Messages are never sent or logged. On a set of 15 made-up scams written after the rules were finished it caught 14, and it wrongly flagged 2 of 35 made-up normal messages. Those two were then fixed. Real scams will differ, so some will be missed.
+- Hands-free calls: she says who is calling, you say haan or nahi. It needs notification access and, for phone calls, permission to answer. Off, headphones only, or always.
+- Study mode: "8 baje tak parhna hai" or "2 ghante parhna hai". Opening a blocked app brings up a scolding instead. You can choose the apps, take a break or stop early. It needs accessibility access. Calls and messages are never blocked.
+- Ammi Report: your week on the phone as a school report card with ammi's remarks, a grade and a chart. Share the picture or her voice telling you off. It needs usage access, and nothing leaves the phone unless you share it.
+- Party mode: sach ya himmat, team quiz, bait bazi and roast battle, all offline.
+- Bills: a photo of a bill gives the amount and last date, which you check before saving. She reminds you two days before and on the day. "Bijli ka bill de diya" marks it paid. Only English print can be read, and the layouts were tried on made-up bills, not real photos.
+- Small install: 77 MB instead of 370. The wake word, the quick Urdu ear and her Urdu voice are inside. The full Urdu ear, English ear, English voice and voice lock download later over Wi-Fi, resume after a break and are checked against a SHA-256 list. They come from this repository at a fixed commit, which is fine for testing. A real launch needs proper hosting.
+- Build the small version with `./gradlew assembleRelease -PskylaSmall=true`.
+- The report card's handwriting is Kalam by the Indian Type Foundry (OFL).
+- Fraud guard, hands-free calls, the jamaat silence and the weekly report are off until you turn them on.
+
 ## What's new in 5.0.0 (build 26)
 
 Speed. Nothing here has been measured on a phone yet. The activity log now has SPEED lines with the real times.

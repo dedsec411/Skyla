@@ -16,8 +16,11 @@ class UrduEar(private val context: Context) {
     private var slow = 0
     private val tail = FloatArray(4000)
 
+    val installed get() = com.skyla.assistant.core.Models.has(context, com.skyla.assistant.core.Models.URDU)
+
     @Synchronized fun prepare(): Boolean {
         if (recognizer != null) return true
+        val from = com.skyla.assistant.core.Models.from(context, com.skyla.assistant.core.Models.URDU) ?: return false
         if (tried) return false
         val memory = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(memory)
@@ -30,12 +33,12 @@ class UrduEar(private val context: Context) {
             val started = System.currentTimeMillis()
             Devanagari.load(context.assets.open("models/urdu_words.txt").bufferedReader().readText())
             recognizer = OfflineRecognizer(
-                context.assets,
+                from.assets,
                 OfflineRecognizerConfig(
                     featConfig = FeatureConfig(sampleRate = ListenEngine.SAMPLE_RATE, featureDim = 80),
                     modelConfig = OfflineModelConfig(
-                        nemo = OfflineNemoEncDecCtcModelConfig(model = "models/urdu/model.onnx"),
-                        tokens = "models/urdu/tokens.txt",
+                        nemo = OfflineNemoEncDecCtcModelConfig(model = from.at("models/urdu/model.onnx")),
+                        tokens = from.at("models/urdu/tokens.txt"),
                         numThreads = 4
                     )
                 )

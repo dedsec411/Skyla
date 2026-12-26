@@ -43,10 +43,10 @@ object CallDesk {
 
     fun canAct(ctx: Context, r: Ring) = r.answer != null && r.decline != null || dialer(ctx, r) && may(ctx)
 
-    private fun fire(p: PendingIntent?): Boolean {
+    private fun fire(ctx: Context, p: PendingIntent?): Boolean {
         if (p == null) return false
         return try {
-            if (Build.VERSION.SDK_INT >= 34) p.send(ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()) else p.send()
+            if (Build.VERSION.SDK_INT >= 34) p.send(ctx, 0, null, null, null, null, ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()) else p.send()
             true
         } catch (t: Throwable) {
             SkylaLog.error("CALL", t)
@@ -63,7 +63,7 @@ object CallDesk {
         } catch (t: Throwable) {
             SkylaLog.error("CALL", t)
         }
-        return fire(r.answer)
+        return fire(ctx, r.answer)
     }
 
     @SuppressLint("MissingPermission")
@@ -74,7 +74,7 @@ object CallDesk {
         } catch (t: Throwable) {
             SkylaLog.error("CALL", t)
         }
-        return fire(r.decline)
+        return fire(ctx, r.decline)
     }
 
     fun softer(ctx: Context) {

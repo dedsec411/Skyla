@@ -117,6 +117,7 @@ private fun VoiceNoteScreen(uri: Uri?) {
                 val x = VoiceNote.level(VoiceNote.decode(ctx, uri))
                 audio = x
                 val ear = UrduEar.of(ctx)
+                if (!ear.installed) return@withContext "Download my full Urdu ear first. Skyla settings, Downloads."
                 if (!ear.prepareForNote()) return@withContext "My Urdu ear can't load right now. The phone may be low on memory. Close some apps and try again."
                 val parts = VoiceNote.pieces(x)
                 for ((i, r) in parts.withIndex()) {

@@ -6,16 +6,15 @@ import java.io.Closeable
 
 /** Field names and types are part of the sherpa-onnx JNI contract. */
 @Keep
-internal class SpeakerEmbeddingExtractorConfig {
-    val model = "models/speaker.onnx"
+internal class SpeakerEmbeddingExtractorConfig(val model: String) {
     val numThreads = 2
     val debug = false
     val provider = "cpu"
 }
 
 @Keep
-internal class SpeakerEmbeddingExtractor(assets: AssetManager) : Closeable {
-    private var handle = newFromAsset(assets, SpeakerEmbeddingExtractorConfig()).also { check(it != 0L) }
+internal class SpeakerEmbeddingExtractor(assets: AssetManager?, model: String) : Closeable {
+    private var handle = SpeakerEmbeddingExtractorConfig(model).let { if (assets != null) newFromAsset(assets, it) else newFromFile(it) }.also { check(it != 0L) }
 
     // The audio worker owns this extractor. Each utterance gets a fresh native stream.
     fun embedding(pcm: FloatArray): FloatArray? {
@@ -43,6 +42,7 @@ internal class SpeakerEmbeddingExtractor(assets: AssetManager) : Closeable {
     }
 
     private external fun newFromAsset(assets: AssetManager, config: SpeakerEmbeddingExtractorConfig): Long
+    private external fun newFromFile(config: SpeakerEmbeddingExtractorConfig): Long
     private external fun createStream(ptr: Long): Long
     private external fun isReady(ptr: Long, streamPtr: Long): Boolean
     private external fun compute(ptr: Long, streamPtr: Long): FloatArray

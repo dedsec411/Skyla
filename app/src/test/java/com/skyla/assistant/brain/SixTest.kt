@@ -263,6 +263,22 @@ class SixTest {
         }
     }
 
+    @Test fun asTheUrduEarWritesIt() {
+        Devanagari.load(File("src/main/assets/models/urdu_words.txt").readText())
+        val want = listOf(
+            "कहाँ हो" to Cmd.Guard("find"), "कहां हो" to Cmd.Guard("find"), "तुम कहाँ हो" to Cmd.Guard("find"), "मेरा फ़ोन कहाँ है" to Cmd.Guard("find"), "मेरा फोन कहां है" to Cmd.Guard("find"), "आवाज़ दो" to Cmd.Guard("find"),
+            "पहरा दो" to Cmd.Guard("arm"), "पेहरा दो" to Cmd.Guard("arm"), "फोन का पहरा दो" to Cmd.Guard("arm"), "पहरा खत्म" to Cmd.Guard("off"), "पहरा बंद करो" to Cmd.Guard("off"),
+            "अम्मी रिपोर्ट" to Cmd.AmmiReport, "अम्मी की रिपोर्ट दिखाओ" to Cmd.AmmiReport, "मैंने कितना फोन चलाया" to Cmd.AmmiReport,
+            "पार्टी मोड" to Cmd.Party(""), "बैत बाज़ी" to Cmd.Party("bait"), "सच या हिम्मत" to Cmd.Party("truth"), "रोस्ट बैटल" to Cmd.Party("roast"),
+            "बिजली का बिल दे दिया" to Cmd.Bill("paid", "bijli"), "बिजली का बिल कब है" to Cmd.Bill("list", "bijli"), "बिल स्कैन करो" to Cmd.Bill("scan"),
+            "पढ़ाई खत्म" to Cmd.Focus("stop"), "पढ़ाई ख़त्म" to Cmd.Focus("stop"), "ये मैसेज फ्रॉड है" to Cmd.Scam("check"), "नमाज़ के वक़्त फ़ोन साइलेंट करो" to Cmd.Namaz("hush_on")
+        )
+        val off = want.filter { cmd(Devanagari.roman(it.first)) != it.second }.map { "${it.first} = ${Devanagari.roman(it.first)} => ${cmd(Devanagari.roman(it.first))}" }
+        for (s in listOf("आठ बजे तक पढ़ना है", "दो घंटे पढ़ना है", "साढ़े नौ बजे तक पढ़ना है", "पैंतालीस मिनट पढ़ना है")) println("EAR $s = ${Devanagari.roman(s)} => ${cmd(Devanagari.roman(s))}")
+        for (o in off) println("OFF $o")
+        assertEquals(emptyList<String>(), off)
+    }
+
     @Test fun unknownWords() {
         val all = listOf("say_ur.txt" to File("src/main/assets/say_ur.txt").readLines().takeLast(100).map { it.substringAfter("=>") }, "party" to Party.truths + Party.dares + Party.roasts.map { it.replace("{a}", "") } + Party.quiz.flatMap { listOf(it.q, it.a) } + listOf<String>(),
             "ammi" to File("src/main/java/com/skyla/assistant/brain/Ammi.kt").readText().let { t -> Regex("\"([A-Z][^\"$\\\\]{8,})\"").findAll(t).map { it.groupValues[1] }.toList() })

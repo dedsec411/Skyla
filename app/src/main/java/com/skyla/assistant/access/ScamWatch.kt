@@ -54,7 +54,7 @@ object ScamWatch {
                 val kind = v.kind!!
                 SkylaLog.add("SCAM", "warned about a message, ${kind.name.lowercase()}, score ${v.score}")
                 Notifs.scam(ctx, "Hoshiyar! Fraud lag raha hai", "${CallTalk.caller(who).let { if (it == "An unknown number") "Anjaan number" else it }}: ${kind.roman}")
-                SkylaService.send(ctx, SkylaService.ACTION_CARE, "Careful! A new message looks like a scam. ${kind.why}")
+                if (SkylaService.running) SkylaService.send(ctx, SkylaService.ACTION_CARE, "Careful! A new message looks like a scam. ${kind.why}")
                 return
             }
             if (onCall && Fraud.isCode(t)) {
