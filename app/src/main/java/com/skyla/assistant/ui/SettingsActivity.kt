@@ -331,6 +331,12 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             Section("URDU REPLIES") { UrduTalk() }
 
+            Section("SAFETY AND CALLS") { SafetySettings() }
+
+            Section("STUDY AND AMMI REPORT") { StudyGuardSettings() }
+
+            Section("PARTY AND BILLS") { FunSettings() }
+
             Section("DAILY LIFE") { DailyLife() }
 
             Section("AMMI ABBU MODE") { CareSettings() }

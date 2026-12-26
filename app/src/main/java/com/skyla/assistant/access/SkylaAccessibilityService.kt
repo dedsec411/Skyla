@@ -50,6 +50,10 @@ class SkylaAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
         val pkg = e.packageName?.toString() ?: return
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            FocusGuard.seen(this, pkg)
+            ScamWatch.remoteOpened(this, pkg)
+        }
         val draft = pendingWhatsAppSend ?: return
         if (UnlockGate.needsUnlock(this) || System.currentTimeMillis() - draft.at !in 0L..20_000L) {
             pendingWhatsAppSend = null

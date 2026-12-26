@@ -58,7 +58,9 @@ class SkylaNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
-        if (Prefs.bikeMode && sbn.notification.category == Notification.CATEGORY_CALL) caller(sbn)
+        com.skyla.assistant.actions.Watchman.quiet(4000)
+        if (sbn.packageName != packageName) runCatching { ScamWatch.look(this, sbn) }
+        if (sbn.notification.category == Notification.CATEGORY_CALL && (Prefs.bikeMode || Prefs.callHelp != "off")) caller(sbn)
         if (!ChatInbox.handles(sbn.packageName)) return
         val chat = runCatching { ChatInbox.read(sbn) }.getOrNull() ?: return
         val fresh = chat.time > (seen[chat.key] ?: 0L)
@@ -79,18 +81,21 @@ class SkylaNotificationListener : NotificationListenerService() {
     private var lastCallerAt = 0L
 
     private fun caller(sbn: StatusBarNotification) {
-        val mode = getSystemService(android.media.AudioManager::class.java)?.mode
-        if (mode != android.media.AudioManager.MODE_RINGTONE) return
-        val name = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty().take(40)
+        val r = CallDesk.read(this, sbn) ?: return
         val now = System.currentTimeMillis()
-        if (name.isBlank() || name == lastCaller && now - lastCallerAt < 60_000L) return
-        lastCaller = name
+        if (CallDesk.ring?.key == r.key || r.who == lastCaller && now - lastCallerAt < 45_000L) return
+        lastCaller = r.who
         lastCallerAt = now
-        val who = if (name.count { it.isDigit() } > 5) "An unknown number" else name
-        com.skyla.assistant.voice.SkylaVoice.speak(this, "$who is calling.")
+        CallDesk.ring = r
+        if (SkylaService.running) SkylaService.send(this, SkylaService.ACTION_RING)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (CallDesk.ring?.key == sbn.key) {
+            CallDesk.ring = null
+            lastCallerAt = 0L
+            if (SkylaService.running) SkylaService.send(this, SkylaService.ACTION_RING_OVER)
+        }
         waiting.remove(sbn.key)?.let { main.removeCallbacks(it) }
     }
 

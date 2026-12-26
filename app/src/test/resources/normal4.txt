@@ -1,0 +1,36 @@
+# Fourth set, written before running it.
++92 300 1230001 | Main foodpanda rider hoon, gate par hoon, neeche aa jayein
++92 321 1230002 | Sir order tayyar hai, total 2300 bana hai, kab bhejoon?
++92 333 1230003 | Baji kapre istri ho gaye hain, 400 rupay
++92 345 1230004 | Assalam o alaikum, ghar ka kiraya 25000 is mahine 5 tareekh tak bhej dein
++92 312 1230005 | Dr Ahmed clinic: aap ka appointment kal shaam 6 baje hai
++92 301 1230006 | Bhai main Kashif, naya number hai mera, save kar lein
++92 311 1230007 | School van kal nahi aayegi, driver ki tabiyat kharab hai
++92 334 1230008 | Sir aap ka laptop repair ho gaya hai. 4500 charges hain, shop 9 baje band hoti hai
++92 302 1230009 | Salam, OLX par mobile dekha tha, 30000 mein dein ge?
++92 317 1230010 | aap ka parcel aaya hai cash on delivery 1850, ghar par koi hai?
++92 340 1230011 | Bijli wala hoon, meter reading leni hai, gate khol dein
++92 304 1230012 | Mam tuition fee 5000 is mahine ki pending hai
++92 331 1230013 | Kal meeting 11 baje office mein hai, Zoom link bhej raha hoon https://zoom.us/j/99812345
++92 322 1230014 | Shadi ka card bheja hai, zaroor aana. Barat 15 January ko hai
++92 309 1230015 | Yar wo physics ke notes bhej do, exam Monday ko hai
++92 335 1230016 | Main gym se bol raha hoon, membership 1 January ko khatam ho rahi hai, renew karwani hai to aa jayein
++92 344 1230017 | Masjid committee: Friday ko ijtemai khana hai, sab tashreef layein
++92 303 1230018 | Gari ki service ho gayi hai, le jayein. Bill 8200
++92 315 1230019 | Blood chahiye O negative, Lady Reading Hospital, jaldi rabta karein
++92 346 1230020 | Cousin ki shaadi ki photos ye rahi https://photos.app.goo.gl/abcd
+Meezan Bank | Rs 5,000 IBFT to Ahmed Raza was successful. If not you, call 111-331-332.
+JS Bank | Aap ka naya debit card bhej diya gaya hai. Activate karne ke liye JS app istemal karein.
+Alkhidmat | Aap ke 1000 rupay ke atiye ka shukriya.
+Zameen | New 5 marla houses in Peshawar from 1.2 crore. Reply STOP to unsubscribe.
+Uber | Your trip with Asif is complete. Rs 640 paid by cash.
+FESCO | Load shedding schedule: 2 PM to 4 PM today in your area.
+Edhi | Aap ki call mil gayi hai, ambulance raaste mein hai.
+Steam | Your Steam code is HX4TP. Do not share.
+Bilal | 1000 ka load karwa do is number par 03001234567 kal de doon ga
+Asad | bhai jeet gaye match! party kab?
+Mehwish | free course hai coursera par, link bhejoon?
+Ammi | abbu ko call karo wo hospital se nikal gaye hain
+Taya Abbu | zameen ka case abhi adalat mein hai, tareekh 12 ko hai
+Hamza | yar account number bhejo apna, bill split karna hai
+Rizwan | anday 300 darjan ho gaye loot machi hai

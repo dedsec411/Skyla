@@ -326,6 +326,7 @@ object Brain {
                 else -> Reply("I left it unsent.")
             }
             is Pending.QuizAnswer -> null
+            is Pending.FocusStop -> if (isYes) com.skyla.assistant.actions.HomeBook.focusOver(context) else Reply("Good. Back to your books!")
             is Pending.MedicineName -> {
                 val (at, _) = Medicines.times(text)
                 val c = Medicines.parse(if (Regex("\\b(dawai|medicine|tablet)\\b").containsMatchIn(text)) text else "medicine $text")

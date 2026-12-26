@@ -14,6 +14,7 @@ object Modes {
         easy.find(t)?.let { return Cmd.Mode("easy", !off.containsMatchIn(it.groupValues[1])) }
         bike.find(t)?.let { return Cmd.Mode("bike", !off.containsMatchIn(it.groupValues[1])) }
         clip.find(t)?.let { return Cmd.Clip(it.groupValues[1]) }
-        return Ramzan.parse(t) ?: Medicines.parse(t) ?: Quiz.parse(t) ?: Cricket.parse(t)
+        return Pehra.parse(t) ?: Hush.parse(t) ?: Fraud.parse(t) ?: CallTalk.parse(t) ?: Party.parse(t) ?: Ammi.parse(t) ?: Bills.parse(t) ?: Focus.parse(t) ?:
+            Ramzan.parse(t) ?: Medicines.parse(t) ?: Quiz.parse(t) ?: Cricket.parse(t)
     }
 }

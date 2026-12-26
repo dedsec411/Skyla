@@ -14,6 +14,7 @@ object Prefs {
         com.skyla.assistant.brain.PowerCuts.load(str("power_cuts", "")) { putStr("power_cuts", it) }
         com.skyla.assistant.brain.Medicines.load(str("medicines", "")) { putStr("medicines", it) }
         com.skyla.assistant.brain.Madad.load(str("madad", "")) { putStr("madad", it) }
+        com.skyla.assistant.brain.Bills.load(str("bills", "")) { putStr("bills", it) }
         com.skyla.assistant.brain.RoutineBook.load(str("routines", "")) { putStr("routines", it) }
         com.skyla.assistant.brain.NameBook.load(str("name_book", "")) { putStr("name_book", it) }
         com.skyla.assistant.ui.theme.Palettes.choose(theme)
@@ -159,6 +160,82 @@ object Prefs {
     var beforeNight: String
         get() = str("before_night", "")
         set(v) = putStr("before_night", v)
+
+    var scamGuard: Boolean
+        get() = bool("scam_guard", false)
+        set(v) = putBool("scam_guard", v)
+
+    var callHelp: String
+        get() = str("call_help", "off")
+        set(v) = putStr("call_help", v)
+
+    var ammiWeekly: Boolean
+        get() = bool("ammi_weekly", false)
+        set(v) = putBool("ammi_weekly", v)
+
+    var namazHush: Boolean
+        get() = bool("namaz_hush", false)
+        set(v) = putBool("namaz_hush", v)
+
+    var hushSilent: Boolean
+        get() = bool("hush_silent", false)
+        set(v) = putBool("hush_silent", v)
+
+    var hushMinutes: Int
+        get() = sp.getInt("hush_minutes", 20)
+        set(v) = sp.edit().putInt("hush_minutes", v).apply()
+
+    var hushAfter: String
+        get() = str("hush_after", "")
+        set(v) = putStr("hush_after", v)
+
+    var hushOld: Int
+        get() = sp.getInt("hush_old", -1)
+        set(v) = sp.edit().putInt("hush_old", v).apply()
+
+    var hushSet: Int
+        get() = sp.getInt("hush_set", -1)
+        set(v) = sp.edit().putInt("hush_set", v).apply()
+
+    var alarmVolumeOld: Int
+        get() = sp.getInt("alarm_volume_old", -1)
+        set(v) = sp.edit().putInt("alarm_volume_old", v).apply()
+
+    var ringVolumeOld: Int
+        get() = sp.getInt("ring_volume_old", -1)
+        set(v) = sp.edit().putInt("ring_volume_old", v).apply()
+
+    var focusApps: String
+        get() = str("focus_apps", "")
+        set(v) = putStr("focus_apps", v)
+
+    var focusFrom: Long
+        get() = sp.getLong("focus_from", 0L)
+        set(v) = sp.edit().putLong("focus_from", v).apply()
+
+    var focusUntil: Long
+        get() = sp.getLong("focus_until", 0L)
+        set(v) = sp.edit().putLong("focus_until", v).apply()
+
+    var focusBreak: Long
+        get() = sp.getLong("focus_break", 0L)
+        set(v) = sp.edit().putLong("focus_break", v).apply()
+
+    var focusCaught: Int
+        get() = sp.getInt("focus_caught", 0)
+        set(v) = sp.edit().putInt("focus_caught", v).apply()
+
+    var partyNames: String
+        get() = str("party_names", "")
+        set(v) = putStr("party_names", v)
+
+    var seenSix: Boolean
+        get() = bool("seen_six", false)
+        set(v) = putBool("seen_six", v)
+
+    var fetchOnData: Boolean
+        get() = bool("fetch_on_data", false)
+        set(v) = putBool("fetch_on_data", v)
 
     var announceChats: String
         get() = str("announce_chats", "headphones")

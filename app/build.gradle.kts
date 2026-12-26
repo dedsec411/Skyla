@@ -31,8 +31,8 @@ android {
         applicationId = "com.skyla.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "5.0.0"
+        versionCode = 27
+        versionName = "6.0.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }

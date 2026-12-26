@@ -39,6 +39,8 @@ object UrduSay {
         'y' -> "([A-Z][a-z]+day)"
         'u' -> "(\\d+ (?:hour|minute|second)s?(?: and \\d+ (?:minute|second)s?)*)"
         'o' -> "(on|off)"
+        'v' -> "(today|tomorrow|on [A-Z][a-z]+day|on \\d{1,2} [A-Z][a-z]+|\\d+ days ago)"
+        'b' -> "([A-Z][A-Za-z0-9 -]{1,39}?)"
         'k' -> "(Fajr|Sunrise|Zuhr|Asr|Maghrib|Isha)"
         's' -> "(today|yesterday|this week|this month)"
         'x' -> "((?:(?!\\. )[^:?!]){1,60}?)"
@@ -132,7 +134,7 @@ object UrduSay {
     private val token = Regex("[A-Za-z]+(?:['’-][A-Za-z]+)*|[^A-Za-z]+")
     private val ends = mapOf('?' to '؟', ',' to '،')
 
-    private val phrases = listOf("Do Not Disturb" to "ڈو ناٹ ڈسٹرب", "Play Store" to "پلے سٹور", "Skyla Control" to "سکائلا کنٹرول", "AI key" to "اے آئی کی", "WhatsApp" to "واٹس ایپ")
+    private val phrases = listOf("Do Not Disturb" to "ڈو ناٹ ڈسٹرب", "Play Store" to "پلے سٹور", "Skyla Control" to "سکائلا کنٹرول", "AI key" to "اے آئی کی", "WhatsApp" to "واٹس ایپ", "darul hukumat" to "دارالحکومت")
 
     fun script(roman: String): String {
         var t = roman
@@ -181,7 +183,7 @@ object UrduSay {
         return "$period $face"
     }
 
-    private fun dayOf(d: String) = day[d] ?: d.removePrefix("on ").let { if (it.isBlank()) "" else "$it ko" }
+    private fun dayOf(d: String) = day[d] ?: Regex("^(\\d+) days ago$").find(d)?.let { "${it.groupValues[1]} din pehle" } ?: d.removePrefix("on ").let { if (it.isBlank()) "" else "$it ko" }
 
     private fun whens(text: String): String = part.replace(text) { m ->
         val d = m.groupValues[4]
@@ -209,7 +211,7 @@ object UrduSay {
     private fun fill(slot: String, value: String): Line = when (slot[0]) {
         'n' -> Line(value, value)
         't' -> time(value).let { Line(it, script(it)) }
-        'd' -> dayOf(value).let { Line(it, script(it)) }
+        'd', 'v' -> dayOf(value).let { Line(it, script(it)) }
         'o' -> (if (value == "on") "on" else "band").let { Line(it, if (it == "on") "آن" else script(it)) }
         'u' -> value.replace(" and ", " ").replace(Regex("\\b1 hour\\b"), "1 ghanta").replace(Regex("hours?"), "ghante").replace(Regex("minutes?"), "minute").replace(Regex("seconds?"), "second").let { Line(it, script(it)) }
         'w' -> (weather.firstOrNull { it.first in value.lowercase() }?.second ?: "mila jula mausam").let { Line(it, script(it)) }
@@ -222,7 +224,7 @@ object UrduSay {
         'y' -> Line(value, script(value))
         'z' -> (Regex("^([A-Z][a-z]+) (\\d+)[a-z]*, (\\d{4})$").find(value)?.let { "${it.groupValues[2]} ${it.groupValues[1]} ${it.groupValues[3]}" } ?: value).let { Line(it, script(it)) }
         'g' -> group(value)
-        'k' -> Line(value, script(value))
+        'k', 'b' -> Line(value, script(value))
         's' -> when (value) { "yesterday" -> "Kal"; "this week" -> "Is hafte"; "this month" -> "Is mahine"; else -> "Aaj" }.let { Line(it, script(it)) }
         'p' -> whens(value).replace(", and ", ", aur ").replace(" and ", " aur ").let { Line(it, script(it)) }
         'm', 'q', 'j' -> talk(value)

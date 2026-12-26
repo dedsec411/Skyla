@@ -7,7 +7,9 @@ object CommandPolicy {
         is Cmd.Fasting -> cmd.op == "when"
         is Cmd.Cricket -> false
         is Cmd.Medicine -> cmd.op == "taken"
-        is Cmd.Namaz -> !cmd.what.startsWith("alerts")
+        is Cmd.Namaz -> !cmd.what.startsWith("alerts") && !cmd.what.startsWith("hush")
+        is Cmd.Guard -> cmd.op == "find" || cmd.op == "arm"
+        is Cmd.Focus -> cmd.op == "left"
         is Cmd.Weather -> !cmd.place.isNullOrBlank()
         is Cmd.Status -> cmd.what in setOf("time", "date", "battery", "network")
         is Cmd.Control -> cmd.what in setOf("quiet", "wake_off")

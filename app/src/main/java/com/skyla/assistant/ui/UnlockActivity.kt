@@ -116,7 +116,7 @@ object LockHud {
     fun openOwn(ctx: Context, intent: Intent, what: String) {
         wakeScreen(ctx)
         val c = intent.component?.className.orEmpty()
-        if (intent.component?.packageName == ctx.packageName && c.endsWith(".MadadActivity")) open(ctx, intent, what)
+        if (intent.component?.packageName == ctx.packageName && (c.endsWith(".MadadActivity") || c.endsWith(".AlertActivity"))) open(ctx, intent, what)
     }
 
     private fun open(ctx: Context, intent: Intent, what: String) {
@@ -128,10 +128,11 @@ object LockHud {
             false
         }
         val id = ++checking
+        val own = what in setOf("madad screen", "guard screen", "find screen")
         Handler(Looper.getMainLooper()).postDelayed({
             if (id != checking || !UnlockGate.needsUnlock(ctx)) return@postDelayed
             val seen = current?.get()?.hasWindowFocus() == true || ctx.getSystemService(PowerManager::class.java)?.isInteractive != true
-            if (started && (what == "madad screen" || current?.get()?.isFinishing == false)) SkylaLog.add("LOCK", if (seen || what == "madad screen") "$what is up" else "$what opened but isn't in front")
+            if (started && (own || current?.get()?.isFinishing == false)) SkylaLog.add("LOCK", if (seen || own) "$what is up" else "$what opened but isn't in front")
             else SkylaLog.add("LOCK", "Android blocked the $what (display over apps ${if (android.provider.Settings.canDrawOverlays(ctx)) "on" else "off"}, accessibility ${if (SkylaAccessibilityService.instance != null) "on" else "off"})")
         }, 1500)
     }

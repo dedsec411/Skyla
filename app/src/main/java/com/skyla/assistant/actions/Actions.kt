@@ -127,7 +127,8 @@ object Actions {
 
     private val informational = setOf(
         Cmd.Status::class, Cmd.Weather::class, Cmd.ReadNotifications::class, Cmd.ReadScreen::class,
-        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class, Cmd.PlanAsk::class, Cmd.Namaz::class, Cmd.Udhaar::class, Cmd.Spend::class, Cmd.PowerCut::class, Cmd.Medicine::class, Cmd.Fasting::class, Cmd.Cricket::class
+        Cmd.ReadSms::class, Cmd.ListReminders::class, Cmd.ReadNotes::class, Cmd.Calculate::class, Cmd.WhoWhat::class, Cmd.PlanAsk::class, Cmd.Namaz::class, Cmd.Udhaar::class, Cmd.Spend::class, Cmd.PowerCut::class, Cmd.Medicine::class, Cmd.Fasting::class, Cmd.Cricket::class,
+        Cmd.Bill::class, Cmd.Focus::class, Cmd.Scam::class, Cmd.Guard::class
     )
 
     fun isInformational(cmd: Cmd) = informational.contains(cmd::class)
@@ -162,6 +163,13 @@ object Actions {
         is Cmd.Mode -> CareBook.mode(ctx, cmd)
         is Cmd.Clip -> CareBook.clip(ctx, cmd.text)
         Cmd.Madad -> CareBook.madad(ctx)
+        is Cmd.Guard -> HomeBook.guard(ctx, cmd.op)
+        is Cmd.Focus -> HomeBook.focus(ctx, cmd)
+        is Cmd.Scam -> HomeBook.scam(ctx, cmd.op)
+        is Cmd.CallHelp -> HomeBook.callHelp(ctx, cmd.on)
+        is Cmd.Bill -> HomeBook.bill(ctx, cmd)
+        is Cmd.Party -> HomeBook.party(ctx, cmd.game)
+        Cmd.AmmiReport -> HomeBook.report(ctx)
         is Cmd.ShowAlarms -> {
             start(ctx, Intent(AlarmClock.ACTION_SHOW_ALARMS))
             Reply("Here are your alarms!")

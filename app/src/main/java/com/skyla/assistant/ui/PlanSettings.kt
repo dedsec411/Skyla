@@ -330,6 +330,7 @@ fun DailyLife() {
             PlannerAlarms.schedule(ctx)
         }
     }
+    HushSettings()
     var fast by remember { mutableStateOf(Prefs.fastingAlarms) }
     var lead by remember { mutableIntStateOf(Prefs.sehriLead) }
     ToggleRow("Sehri and iftar alarms", "Rings before sehri ends and tells you when it's iftar. Turn it on for Ramadan or any roza.", fast) {

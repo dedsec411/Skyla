@@ -12,7 +12,7 @@ import java.util.Calendar
 import kotlin.math.abs
 
 object DayBook {
-    private const val NO_CITY = "Tell me your city first. Set your home city in my settings, and I'll know your prayer times."
+    internal const val NO_CITY = "Tell me your city first. Set your home city in my settings, and I'll know your prayer times."
 
     fun place(ctx: Context): Pair<Double, Double>? = Prefs.homeCity.takeIf { it.isNotBlank() }?.let { Namaz.town(it) } ?: Knowledge.lastLocation(ctx)
 
@@ -22,6 +22,7 @@ object DayBook {
             PlannerAlarms.schedule(ctx)
             return Reply("Prayer alerts are off.")
         }
+        if (what.startsWith("hush")) return HomeBook.hush(ctx, what == "hush_on", place(ctx) != null)
         val (lat, lng) = place(ctx) ?: return Reply(NO_CITY)
         if (what == "alerts_on") {
             Prefs.namazAlerts = true
@@ -127,7 +128,7 @@ object DayBook {
     }
 
     fun alerts(ctx: Context, now: Calendar): List<Planner.Alert> {
-        val out = (PowerCuts.alerts(now) + CareBook.alerts(ctx, now)).toMutableList()
+        val out = (PowerCuts.alerts(now) + CareBook.alerts(ctx, now) + HomeBook.alerts(ctx, now)).toMutableList()
         if (Prefs.namazAlerts) place(ctx)?.let { (lat, lng) ->
             Namaz.next(lat, lng, now, Prefs.asrHanafi)?.let { out.add(Planner.Alert(it.at, "It's time for ${it.name}.")) }
         }

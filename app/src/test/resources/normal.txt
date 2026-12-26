@@ -1,0 +1,63 @@
+# sender | text. Everyday messages that must not be flagged.
+HBL | Your OTP is 482913 for transaction of PKR 4,500 at DARAZ.PK. Do not share this code with anyone. HBL will never ask for it.
+Easypaisa | Aap ka OTP 5521 hai. Ye code kisi ko na batayein. Easypaisa kabhi OTP nahi maangta.
+JazzCash | Rs. 2,000 received from ALI KHAN 03001234567. New balance Rs. 5,340. TID 01234567890.
+8171 | Aap ki BISP qist 13500 rupay jari kar di gayi hai. Qareebi center se hasil karein.
+WhatsApp | Your WhatsApp code: 123-456. Don't share this code with others.
+Google | G-482913 is your Google verification code.
+MEEZAN BANK | Dear Customer, PKR 12,000 has been debited from your account at ATM. If not done by you call 111-331-331.
+Jazz | Aap ka weekly package khatam ho raha hai. Dobara lagane ke liye *700# dial karein.
+Zong | Enjoy 10GB free data on weekend! Dial *6464# to subscribe.
+PESCO | Your electricity bill for Dec 2026 is Rs 8,456. Due date 04-01-2027.
+TCS | Your shipment 77123456789 is out for delivery today. Track at https://www.tcsexpress.com
+Daraz | Your package has been delivered. Rate your order in the app.
+foodpanda | Your rider is on the way! Your order total is Rs 850.
+Careem | Your captain Ahmed is arriving. Your ride code is 4412.
+Ammi | Beta khana kha liya? Kab tak aao ge?
+Ammi | Dahi aur doodh le aana, 200 rupay ka load bhi karwa dena
+Abbu | Bijli ka bill jama karwa do, last date aaj hai
+Bilal | yar assignment ka code bhej do, kal submit karna hai
+Hamza | bhai github ka code send kar do main dekh leta hoon
+Ali | wifi ka password kya hai? bhej do
+Ayesha | Congratulations on your result! So proud of you
+Usman | mubarak ho bhai shaadi ki!
+Saad | 500 easypaisa kar do yar kal wapas de doon ga
+Fahad | kal match hai 5 baje, ground pohanch jana
+Sir Usama | Quiz will be held on Monday. Bring your student card.
+CR BAI-5A | Kal ki class cancel hai. Assignment ki last date Friday hai.
+Hassan | netflix ka password bhejo na
+Hira | mera naya number save kar lo
++92 300 1112223 | Assalam o alaikum, main Daraz rider hoon, aap ka parcel aaya hai, ghar par hain?
++92 345 2223334 | Bhai gari ka price kya hai? OLX par ad dekha tha
+03001234567 | Salam, sir kal office aana hai ya online meeting hai?
+03219998887 | Aap ka darzi hoon, kapre tayyar hain le jayein. 1500 rupay baqi hain
++92 333 7778889 | Doctor sahab ki appointment kal 4 baje confirm hai. Hospital ka address University Road.
+NADRA | Your CNIC is ready for collection. Token 4567.
+FBR | Last date to file your income tax return is 30 September. Visit https://iris.fbr.gov.pk
+State Bank | SBP kabhi call kar ke aap ki maloomat nahi maangta. Fraud se bachein.
+PTA | Beware of fraudulent calls asking for OTP or PIN. Report at 0800-55055.
+Telenor | Dear customer, enjoy double data offer. Dial *345# for details.
+Askari Bank | Your debit card ending 4417 has been activated. For help call 111-000-787.
+NayaPay | You sent Rs. 750 to Bilal Ahmed. Your balance is Rs. 1,230.
+SadaPay | Your card will expire next month. We'll send you a new one automatically.
+Khala | Accident ho gaya tha raste mein lekin sab theek hain, fikar na karna
+Zain | hospital mein hoon nani ko dekhne aaya hoon, sham ko milte hain
+Danish | bhai mujhe 2000 bhej do easypaisa par, petrol khatam ho gaya
+Family Group | Sunday ko sab ghar par aa rahe hain, biryani banegi
+FAST NUCES | Fee challan for Spring 2027 has been issued. Last date 10 January 2027. Visit flex portal.
+Nayatel | Your internet bill of Rs 3,150 is due on 15 January.
+Upwork | You have a new job offer. Log in to view the details.
+LinkedIn | You have 3 new job recommendations this week.
+Microsoft | Use 4821 as your security code. If you didn't request this, ignore it.
+Umar | yar online kaam dhoond raha hoon koi acha idea ho to batana
+Talha | crypto gir gaya aaj, bohat loss hua
+Noor | lottery nikle to party doon ga haha
+Imran | police walon ne roka tha helmet ke liye 500 ka challan ho gaya
+Sana | mera card block ho gaya hai bank jana parega
+Ahmed | anydesk se meri help kar do ge assignment mein?
+Kashif | code run nahi ho raha, screenshot bhejta hoon
+Mama | gas ka bill 1340 hai, 9 tareekh tak dena hai
+Bank Alfalah | Eid Mubarak! Get 20% discount at restaurants with your Alfalah card this week.
+Rabia | gift mil gaya, thank you so much!
+Ufone | Super Card recharge successful. Valid for 30 days.
+inDrive | Your driver offers Rs 450. Open the app to accept.

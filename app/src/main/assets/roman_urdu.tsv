@@ -729,14 +729,186 @@
 =uth	اٹھ
 =walon	والوں
 =zaya	ضائع
-=karunga	کروں گا
-=karungi	کروں گی
-=karoonga	کروں گا
-=karoongi	کروں گی
-=karenge	کریں گے
-=kareinge	کریں گے
-=karaenge	کریں گے
-=karoge	کرو گے
+=aadhi	آدھی
+=access	ایکسس
+=aizaz	اعزاز
+=anchor	اینکر
+=android	اینڈرائیڈ
+=ankara	انقرہ
+=apps	ایپس
+=attendance	اٹینڈنس
+=australia	آسٹریلیا
+=badshahi	بادشاہی
+=balance	بیلنس
+=balls	بالز
+=banaye	بنائے
+=banwao	بنواؤ
+=bhaagte	بھاگتے
+=bhook	بھوک
+=binary	بائنری
+=boojh	بوجھ
+=bytes	بائٹس
+=calls	کالز
+=canberra	کینبرا
+=card	کارڈ
+=cart	کارٹ
+=centigrade	سینٹی گریڈ
+=central	سینٹرل
+=chalaya	چلایا
+=chambeli	چنبیلی
+=chappal	چپل
+=code	کوڈ
+=commentary	کمنٹری
+=company	کمپنی
+=computer	کمپیوٹر
+=courier	کوریئر
+=course	کورس
+=crore	کروڑ
+=cup	کپ
+=daayein	دائیں
+=dhoondi	ڈھونڈی
+=dhoye	دھوئے
+=diamond	ڈائمنڈ
+=dikhayein	دکھائیں
+=dinner	ڈنر
+=dulhe	دولہے
+=earphone	ایئرفون
+=egypt	ایجپٹ
+=eiffel	آئفل
+=emergency	ایمرجنسی
+=everest	ایورسٹ
+=filter	فلٹر
+=fingerprint	فنگر پرنٹ
+=fridge	فریج
+=gaao	گاؤ
+=gaata	گاتا
+=gayin	گئیں
+=gine	گنے
+=ginti	گنتی
+=google	گوگل
+=handwriting	ہینڈ رائٹنگ
+=hanse	ہنسے
+=history	ہسٹری
+=hockey	ہاکی
+=hummingbird	ہمنگ برڈ
+=islamabad	اسلام آباد
+=jalandhari	جالندھری
+=jhagre	جھگڑے
+=jupiter	جوپیٹر
+=kaccha	کچا
+=kanghi	کنگھی
+=kanjoos	کنجوس
+=karwao	کرواؤ
+=keh	کہہ
+=khewra	کھیوڑہ
+=khufia	خفیہ
+=kilobyte	کلو بائٹ
+=kimiyai	کیمیائی
+=kiraye	کرائے
+=kone	کونے
+=lafz	لفظ
+=lagwana	لگوانا
+=lamba	لمبا
+=lateefe	لطیفے
+=leap	لیپ
+=level	لیول
+=ludo	لڈو
+=maangte	مانگتے
+=machine	مشین
+=makhi	مکھی
+=makri	مکڑی
+=mangwao	منگواؤ
+=markhor	مارخور
+=mars	مارس
+=mercury	مرکری
+=miss	مس
+=mohenjo	موہنجو
+=moonchhon	مونچھوں
+=musallas	مثلث
+=naujawano	نوجوانوں
+=news	نیوز
+=over	اوور
+=pacific	پیسیفک
+=papad	پاپڑ
+=parcel	پارسل
+=party	پارٹی
+=pehchanein	پہچانیں
+=pehchano	پہچانو
+=pehra	پہرہ
+=pehre	پہرے
+=photography	فوٹوگرافی
+=phupho	پھوپھو
+=pin	پن
+=police	پولیس
+=poochta	پوچھتا
+=pushup	پش اپ
+=pyramids	پیرامڈز
+=raaye	رائے
+=reels	ریلز
+=result	رزلٹ
+=rickshaw	رکشہ
+=rizq	رزق
+=roll	رول
+=roye	روئے
+=samjhao	سمجھاؤ
+=scan	سکین
+=school	سکول
+=sialkot	سیالکوٹ
+=sikhao	سکھاؤ
+=streak	سٹریک
+=strong	سٹرانگ
+=style	سٹائل
+=taangein	ٹانگیں
+=tauliya	تولیہ
+=tohfa	تحفہ
+=tumhe	تمہیں
+=tutorial	ٹیوٹوریل
+=ubalta	ابلتا
+=uncle	انکل
+=utaro	اتارو
+=website	ویب سائٹ
+=whale	وہیل
+=year	ایئر
+=zabt	ضبط
+=zarab	ضرب
+=zimme	ذمے
+=baari	باری
+=harf	حرف
+=hoshiyar	ہوشیار
+=fraud	فراڈ
+=siren	سائرن
+=uthaoon	اٹھاؤں
+=bait	بیت
+=bazi	بازی
+=himmat	ہمت
+=sher	شعر
+=suno	سنو
+=pubg	پب جی
+=netflix	نیٹ فلکس
+=chatgpt	چیٹ جی پی ٹی
+=claude	کلاڈ
+=spotify	سپاٹیفائی
+=daraz	دراز
+=foodpanda	فوڈ پانڈا
+=jamaat	جماعت
+=masjid	مسجد
+=anjaan	انجان
+=asli	اصلی
+=aayein	آئیں
+=ajnabi	اجنبی
+=bulaoon	بلاؤں
+=chalana	چلانا
+=chhera	چھیڑا
+=dekhoon	دیکھوں
+=guard	گارڈ
+=imdad	امداد
+=nishani	نشانی
+=nishaniyan	نشانیاں
+=paison	پیسوں
+=pakre	پکڑے
+=report	رپورٹ
+=links	لنکس
+=kai	کئی
 =krunga	کروں گا
 =krungi	کروں گی
 =kroonga	کروں گا
@@ -745,6 +917,14 @@
 =kreinge	کریں گے
 =kraenge	کریں گے
 =kroge	کرو گے
+=karunga	کروں گا
+=karungi	کروں گی
+=karoonga	کروں گا
+=karoongi	کروں گی
+=karenge	کریں گے
+=kareinge	کریں گے
+=karaenge	کریں گے
+=karoge	کرو گے
 =jaunga	جاؤں گا
 =jaungi	جاؤں گی
 =jaoonga	جاؤں گا
@@ -950,7 +1130,6 @@
 =peeche	پیچھے
 =tasveer	تصویر
 =khencho	کھینچو
-=masjid	مسجد
 =baare	بارے
 =ajao	آجاؤ
 =gayi_	گئی
@@ -964,15 +1143,12 @@
 =fees	فیس
 =karani	کرانی
 =chup	چپ
-=suno	سنو
 =hatao	ہٹاؤ
 =hata	ہٹا
 =light	لائٹ
 =messages	میسجز
 =messenger	میسنجر
 =calculator	کیلکولیٹر
-=spotify	سپاٹیفائی
-=daraz	دراز
 =calendar	کیلنڈر
 =discord	ڈسکارڈ
 =date	ڈیٹ
@@ -1151,7 +1327,6 @@ tor	طور
 kie	کیے
 hasil	حاصل
 sahab	صاحب
-bari	بڑی
 khyal	خیال
 deta	دیتا
 ati	آتی
@@ -1373,7 +1548,6 @@ sabit	ثابت
 mat	مت
 musalmanon	مسلمانوں
 mulakat	ملاقات
-jamat	جماعت
 bojud	باوجود
 mukhtlif	مختلف
 tel	تیل
@@ -1698,7 +1872,6 @@ ostreliyan	آسٹریلین
 harakat	حرکت
 puch	پوچھ
 makam	مقام
-sher	شعر
 rahna	رہنا
 tabiyat	طبعیت
 ra	راہ
@@ -6083,7 +6256,6 @@ ghamazdon	غمزدوں
 hasptalon	ہسپتالوں
 kadurat	کدورت
 ekadmaj	اقدامات
-bazi	بازی
 amarabti	الامرابطی
 mirathan	میراتھن
 liyoni	لیونی
@@ -8181,7 +8353,6 @@ ubharti	ابھرتی
 zehan	ذہن
 larkima	لڑکی
 dulwan	ڈھلوان
-himat	ہمت
 dahanadgan	دہندگان
 romantik	رومینٹک
 ruke	رکے
@@ -11553,7 +11724,6 @@ jiri	جیوری
 katun	خاتون
 westan	وائنسٹن
 horwi	ہاروی
-hoshiyar	ہوشیار
 dusiyon	قدسیوں
 ashane	شنائی
 chashmi	چشم

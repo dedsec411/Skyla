@@ -12,6 +12,7 @@ object Notifs {
     const val CH_LISTEN = "skyla_listen"
     const val CH_REMIND = "skyla_remind"
     const val CH_WAKE = "skyla_wake"
+    const val CH_SCAM = "skyla_scam"
     const val ID_SERVICE = 7001
     private const val ID_ASLEEP = 7002
     private const val ID_CONTROL = 7003
@@ -33,6 +34,40 @@ object Notifs {
         } catch (_: Throwable) {
         }
     }
+
+    private const val ID_PEHRA = 7004
+    private const val ID_SCAM = 7100
+    private var scams = 0
+
+    private fun card(context: Context, id: Int, channel: String, title: String, text: String, tap: Intent, stay: Boolean = false) {
+        try {
+            val open = PendingIntent.getActivity(context, id, tap.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            context.getSystemService(NotificationManager::class.java)?.notify(id, NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_skyla_core)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(if (channel == CH_LISTEN) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(open)
+                .setOngoing(stay)
+                .setAutoCancel(!stay)
+                .build())
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun pehra(context: Context, title: String, text: String, stay: Boolean = false) =
+        card(context, ID_PEHRA, if (stay) CH_LISTEN else CH_REMIND, title, text, Intent(context, com.skyla.assistant.ui.HomeActivity::class.java), stay)
+
+    fun pehraOff(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID_PEHRA)
+    }
+
+    fun news(context: Context) =
+        card(context, 7005, CH_REMIND, "Skyla 6.0 is here", "Try: \"Skyla, kahan ho?\", \"pehra do\", \"ammi report\", \"party mode\" or \"8 baje tak parhna hai\". Fraud guard and hands-free calls are off until you turn them on. Tap to see them.", Intent(context, com.skyla.assistant.ui.SettingsActivity::class.java))
+
+    fun scam(context: Context, title: String, text: String) =
+        card(context, ID_SCAM + scams++ % 5, CH_SCAM, title, text, Intent(context, com.skyla.assistant.ui.HomeActivity::class.java))
 
     fun asleep(context: Context) {
         try {
@@ -64,6 +99,10 @@ object Notifs {
         }
         nm.createNotificationChannel(listen)
         nm.createNotificationChannel(remind)
+        nm.createNotificationChannel(NotificationChannel(CH_SCAM, "Fraud warnings", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "When a message looks like a scam"
+            enableVibration(true)
+        })
         nm.createNotificationChannel(NotificationChannel(CH_WAKE, "Sehri alarm", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Rings to wake you for sehri"
             enableVibration(true)

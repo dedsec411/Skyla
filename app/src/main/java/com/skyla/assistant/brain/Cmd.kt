@@ -68,11 +68,19 @@ sealed class Cmd {
     data class Study(val op: String) : Cmd()
     data class Mode(val name: String, val on: Boolean) : Cmd()
     data class Clip(val text: String) : Cmd()
+    data class Guard(val op: String) : Cmd()
+    data class Focus(val op: String, val until: Int = -1, val minutes: Int = 0, val part: String = "") : Cmd()
+    data class Scam(val op: String) : Cmd()
+    data class CallHelp(val on: Boolean) : Cmd()
+    data class Bill(val op: String, val name: String = "") : Cmd()
+    data class Party(val game: String) : Cmd()
+    object AmmiReport : Cmd()
     object Madad : Cmd()
     object Cancel : Cmd()
 
     val desi: Boolean
-        get() = this is Namaz || this is Udhaar || this is Spend || this is PowerCut || this is Medicine || this is Fasting || this is Cricket || this is Study || this is Mode || this is Clip || this === Madad
+        get() = this is Namaz || this is Udhaar || this is Spend || this is PowerCut || this is Medicine || this is Fasting || this is Cricket || this is Study || this is Mode || this is Clip || this === Madad ||
+            this is Guard || this is Focus || this is Scam || this is CallHelp || this is Bill || this is Party || this === AmmiReport
 
     val conversational: Boolean
         get() = this is WhoWhat || (this is Chat && kind in setOf("sad", "bored", "tired", "love", "sing"))
@@ -129,6 +137,7 @@ sealed class Pending {
     data class QuizAnswer(val cards: List<Quiz.Card>, val index: Int, val score: Int) : Pending() {
         override val life = 120_000L
     }
+    data class FocusStop(val minutesLeft: Int) : Pending()
     class TeachWho : Pending()
     data class TeachSample(val name: String, val left: Int, val learned: Int) : Pending()
     data class ClickConfirm(val pkg: String, val label: String) : Pending()
