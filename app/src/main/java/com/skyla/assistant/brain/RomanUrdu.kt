@@ -151,6 +151,14 @@ object RomanUrdu {
         return Best(t.english, topScore, topScore - next, t.sounds)
     }
 
+    class Near(val english: String, val score: Float, val gap: Float)
+
+    fun nearest(text: String): Near? {
+        val said = SoundMatch.sounds(text)
+        if (said.length < 5) return null
+        return rank(said, fixedSounds)?.let { Near(it.english, it.score, it.gap) }
+    }
+
     private val andKaro = Regex("\\b(?:and|an|in|own) (?=[kcg][aoeu]*[rl])")
 
     private val story = Regex("\\b(karega|karegi|karenge|kiya|kiye|raha|rahi|rahe|tha|thi|hoon|liya|mujhe|usne|usko|unko)\\b")

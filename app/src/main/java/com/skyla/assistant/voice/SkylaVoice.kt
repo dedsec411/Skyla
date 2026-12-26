@@ -56,45 +56,88 @@ object SkylaVoice {
     private val cache = object : LinkedHashMap<String, ShortArray>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ShortArray>?): Boolean = size > 90
     }
-    private var cacheTag = ""
+    private const val URDU_ID = "urdu5"
 
-    private fun tag() = "${Prefs.voiceId}@${"%.2f".format(Prefs.voiceSpeed)}"
+    private fun englishId() = "${Prefs.voiceId}@${"%.2f".format(Locale.US, Prefs.voiceSpeed)}"
+    private fun urduId() = "$URDU_ID@${"%.2f".format(Locale.US, Prefs.voiceSpeed)}"
 
-    private fun cached(text: String): ShortArray? = synchronized(cache) {
-        if (cacheTag != tag()) {
-            cache.clear()
-            cacheTag = tag()
-        }
-        cache[text]
+    private fun cached(voice: String, text: String): ShortArray? {
+        synchronized(cache) { cache["$voice|$text"] }?.let { return it }
+        val found = ReadyVoice.read(voice, text) ?: return null
+        synchronized(cache) { cache["$voice|$text"] = found }
+        return found
     }
 
-    private fun store(text: String, pcm: ShortArray) = synchronized(cache) {
-        if (cacheTag != tag()) {
-            cache.clear()
-            cacheTag = tag()
-        }
-        cache[text] = pcm
+    private fun store(voice: String, text: String, pcm: ShortArray) {
+        synchronized(cache) { cache["$voice|$text"] = pcm }
+        ReadyVoice.write(voice, text, pcm)
     }
 
-    fun prewarm(context: Context, phrases: List<String>) {
+    private fun known(voice: String, text: String) = synchronized(cache) { cache.containsKey("$voice|$text") } || ReadyVoice.has(voice, text)
+
+    fun hasReady(text: String): Boolean {
+        val line = UrduVoice.line(text)
+        return if (line != null) UrduVoice.own && known(urduId(), cleanForSpeech(com.skyla.assistant.brain.UrduSay.sound(line.script)))
+        else known(englishId(), cleanForSpeech(text))
+    }
+
+    @Volatile private var filling = false
+
+    fun fillReady(context: Context) {
+        if (filling) return
+        filling = true
         val app = context.applicationContext
-        for (p in phrases) {
-            val clean = cleanForSpeech(p)
-            exec.execute {
-                if (urgent > 0 || cached(clean) != null) return@execute
-                val before = android.os.Process.getThreadPriority(android.os.Process.myTid())
-                try {
-                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    if (!ensureLoaded(app)) return@execute
-                    val engine = tts ?: return@execute
-                    val audio = engine.generate(clean, 0, Prefs.voiceSpeed.coerceIn(0.7f, 1.6f))
-                    store(clean, toPcm(audio.samples, engine.sampleRate()))
-                } catch (_: Throwable) {
-                } finally {
-                    runCatching { android.os.Process.setThreadPriority(before) }
+        Thread({
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                val say = com.skyla.assistant.brain.UrduSay
+                val apps = com.skyla.assistant.actions.AppIndex.popular(app).map { "Opening $it!" }
+                val urduLines = if (Prefs.replyLang != "english" && UrduVoice.own) (say.readyScripts() + apps.mapNotNull { say.line(it)?.script }).map { cleanForSpeech(say.sound(it)) } else emptyList()
+                val englishLines = if (Prefs.replyLang != "urdu") (com.skyla.assistant.brain.Persona.instant + say.readyEnglish() + apps).map { cleanForSpeech(it) } else emptyList()
+                val work = urduLines.map { true to it } + englishLines.map { false to it }
+                var made = 0
+                for ((urduLine, text) in (if (Prefs.lastUrdu || Prefs.replyLang == "urdu") work else work.sortedBy { it.first }).distinct()) {
+                    val voice = if (urduLine) urduId() else englishId()
+                    if (text.length !in 2..140 || ReadyVoice.has(voice, text)) continue
+                    while (speaking || urgent > 0 || SkylaState.status.value.mode !in setOf(com.skyla.assistant.core.Mode.WAKE, com.skyla.assistant.core.Mode.SLEEPING) || com.skyla.assistant.core.Saver.active) Thread.sleep(3000)
+                    val began = System.currentTimeMillis()
+                    exec.submit {
+                        if (urgent > 0) return@submit
+                        val before = android.os.Process.getThreadPriority(android.os.Process.myTid())
+                        try {
+                            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                            val engine = if (urduLine) urduEngine(app) else if (ensureLoaded(app)) tts else null
+                            if (engine != null) make(voice, text, engine)
+                        } catch (_: Throwable) {
+                        } finally {
+                            runCatching { android.os.Process.setThreadPriority(before) }
+                        }
+                    }.get()
+                    made++
+                    Thread.sleep((System.currentTimeMillis() - began).coerceIn(300, 4000))
                 }
+                if (made > 0) com.skyla.assistant.core.SkylaLog.add("VOICE", "$made lines ready to play instantly")
+            } catch (_: Throwable) {
+            } finally {
+                filling = false
             }
+        }, "skyla-fill-voice").start()
+    }
+
+    private fun make(voice: String, text: String, engine: OfflineTts) {
+        val speed = Prefs.voiceSpeed.coerceIn(0.7f, 1.6f)
+        val parts = splitSentences(text).map { s -> cached(voice, s) ?: toPcm(engine.generate(s, 0, speed).samples, engine.sampleRate()).also { store(voice, s, it) } }
+        if (parts.size > 1) store(voice, text, join(parts))
+    }
+
+    private fun join(parts: List<ShortArray>): ShortArray {
+        val all = ShortArray(parts.sumOf { it.size })
+        var at = 0
+        for (p in parts) {
+            p.copyInto(all, at)
+            at += p.size
         }
+        return all
     }
 
     private fun toPcm(samples: FloatArray, sr: Int): ShortArray {
@@ -106,6 +149,7 @@ object SkylaVoice {
 
     fun warmUp(context: Context) {
         val app = context.applicationContext
+        ReadyVoice.open(app)
         UrduVoice.start(app)
         exec.execute {
             if (Prefs.replyLang != "urdu") ensureLoaded(app)
@@ -143,7 +187,11 @@ object SkylaVoice {
     }
 
     private fun speakScript(context: Context, script: String): Boolean {
-        if (UrduVoice.own) urduEngine(context)?.let { return speakNeural(cleanForSpeech(com.skyla.assistant.brain.UrduSay.sound(script)), it, 1f) }
+        if (UrduVoice.own) {
+            val text = cleanForSpeech(com.skyla.assistant.brain.UrduSay.sound(script))
+            val engine = if (urdu == null && known(urduId(), text)) null else urduEngine(context)
+            if (engine != null || known(urduId(), text)) if (speakNeural(text, engine, 1f, urduId())) return true
+        }
         var ok = true
         for (piece in script.split(" ").chunked(120) { it.joinToString(" ") }) if (!halted()) ok = UrduVoice.speak(cleanForSpeech(piece), ::halted) && ok
         return ok
@@ -230,7 +278,10 @@ object SkylaVoice {
                     if (!UrduVoice.own) com.skyla.assistant.core.SkylaLog.add("TIMING", "urdu voice started after ${System.currentTimeMillis() - speakCalledAt} ms")
                     ok = speakScript(app, it.script)
                 }
-                if (!ok && !halted() && ensureLoaded(app)) ok = speakNeural(clean, tts, Prefs.voicePitch.coerceIn(0.8f, 1.4f))
+                if (!ok && !halted()) {
+                    val quick = Prefs.voiceId == Prefs.VOICE_BUILTIN && known(englishId(), clean)
+                    if (quick || ensureLoaded(app)) ok = speakNeural(clean, tts, Prefs.voicePitch.coerceIn(0.8f, 1.4f), englishId())
+                }
             } catch (_: Throwable) {
                 ok = false
             }
@@ -359,9 +410,10 @@ object SkylaVoice {
         return out
     }
 
-    private fun speakNeural(text: String, from: OfflineTts?, pitch: Float): Boolean {
-        val engine = from ?: return false
-        val sr = engine.sampleRate()
+    private fun speakNeural(text: String, from: OfflineTts?, pitch: Float, voice: String): Boolean {
+        val ready = cached(voice, text)
+        if (from == null && ready == null) return false
+        val sr = from?.sampleRate() ?: 22050
         val device = ArmourAudio.output
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val at = AudioTrack.Builder()
@@ -390,7 +442,7 @@ object SkylaVoice {
         val queue = LinkedBlockingQueue<ShortArray>()
         val end = ShortArray(0)
         var written = 0L
-        val wasCached = cached(text) != null
+        val wasCached = ready != null
         val player = Thread({
             try {
                 at.play()
@@ -432,29 +484,20 @@ object SkylaVoice {
         val speed = Prefs.voiceSpeed.coerceIn(0.7f, 1.6f)
         var produced = false
         try {
-            val hit = cached(text)
-            if (hit != null) {
-                queue.put(hit)
+            if (ready != null) {
+                queue.put(ready)
                 produced = true
             } else {
                 val parts = mutableListOf<ShortArray>()
                 for (sentence in splitSentences(text)) {
                     if (halted()) break
-                    val pcm = cached(sentence) ?: toPcm(engine.generate(sentence, 0, speed).samples, sr)
+                    val pcm = cached(voice, sentence) ?: toPcm((from ?: break).generate(sentence, 0, speed).samples, sr)
                     queue.put(pcm)
-                    if (sentence.length <= 70) store(sentence, pcm)
+                    if (sentence.length <= 90) store(voice, sentence, pcm)
                     parts.add(pcm)
                     produced = true
                 }
-                if (!halted() && text.length <= 70 && parts.size > 1) {
-                    val all = ShortArray(parts.sumOf { it.size })
-                    var o = 0
-                    for (p in parts) {
-                        System.arraycopy(p, 0, all, o, p.size)
-                        o += p.size
-                    }
-                    store(text, all)
-                }
+                if (!halted() && text.length <= 90 && parts.size > 1) store(voice, text, join(parts))
             }
         } finally {
             queue.put(end)

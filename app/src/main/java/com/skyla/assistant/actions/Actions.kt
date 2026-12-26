@@ -1438,6 +1438,7 @@ object Actions {
                 else -> "Eco mode is automatic. It starts at 20 percent."
             })
         }
+        "live" -> Reply(com.skyla.assistant.live.LiveTalk.problem(ctx).orEmpty())
         "wake_off" -> {
             Prefs.wakeEnabled = false
             Reply("Okay, I'll stop listening for my name. Tap my orb whenever you need me!")

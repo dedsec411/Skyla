@@ -73,6 +73,18 @@ class ListenEngine(context: Context, private val listener: Listener) {
     @Volatile var lastHadSpeech = false
         private set
     private var refusedAt = 0L
+    @Volatile var lastVoiceAt = 0L
+        private set
+    @Volatile var lastEar = ""
+        private set
+    private val quickEar = QuickEar(context.applicationContext)
+    private val quickWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread({
+        runCatching { android.os.Process.setThreadPriority(-8) }
+        r.run()
+    }, "skyla-quick").apply { isDaemon = true } }
+    private var quickJob: java.util.concurrent.Future<String>? = null
+    private var quickFor = 0
+    private var leadSize = 0
     private var asrStream: OnlineStream? = null
     private var vad: Vad? = null
     private var speaker: SpeakerEmbeddingExtractor? = null
@@ -118,7 +130,11 @@ class ListenEngine(context: Context, private val listener: Listener) {
         if (saidSize > SAMPLE_RATE * 18) return
         said.add(samples)
         saidSize += samples.size
-        while (!spoken && said.size > 1 && saidSize - said[0].size >= LEAD) saidSize -= said.removeAt(0).size
+        while (!spoken && said.size > 1 && saidSize - said[0].size >= LEAD) {
+            val gone = said.removeAt(0).size
+            saidSize -= gone
+            leadSize = (leadSize - gone).coerceAtLeast(0)
+        }
     }
 
     private fun dropEarly() {
@@ -135,6 +151,26 @@ class ListenEngine(context: Context, private val listener: Listener) {
             at += c.size
         }
         return all
+    }
+
+    private fun quickClip(): FloatArray {
+        val all = saidSoFar()
+        val skip = (leadSize - 4000).coerceIn(0, all.size)
+        return if (skip == 0) all else all.copyOfRange(skip, all.size)
+    }
+
+    private fun startQuick(voiced: Int) {
+        quickFor = voiced
+        val clip = quickClip()
+        if (clip.size > SAMPLE_RATE * 9 / 2) {
+            quickJob = null
+            return
+        }
+        val wake = commandFromWake
+        quickJob = quickWorker.submit<String> {
+            val t = quickEar.hear(clip).let { if (wake) CommandParser.stripWake(it) else it }
+            if (com.skyla.assistant.brain.Reflex.sure(t) { com.skyla.assistant.actions.AppIndex.ranked(ctx, it)?.second ?: 0f } != null) t else ""
+        }
     }
 
     private fun startEarly() {
@@ -470,7 +506,10 @@ class ListenEngine(context: Context, private val listener: Listener) {
             buildAsr()
             ready = true
             SkylaLog.add("ENGINE", "ears ready in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-            if (Prefs.romanUrdu && running) urduWorker.execute { urduEar.prepare() }
+            if (Prefs.romanUrdu && running) {
+                quickWorker.execute { quickEar.prepare() }
+                urduWorker.execute { urduEar.prepare() }
+            }
             main.post { if (running) listener.onEarsReady() }
         }
         try {
@@ -508,6 +547,9 @@ class ListenEngine(context: Context, private val listener: Listener) {
         var ownerOnly = false
         var loudest = 0.0
         var peak = 0.0
+        var hush = 0L
+        var voiced = 0
+        var vadSeen = false
         var wakeFrames = 0
         var wakeSound = 0
         var wakeSince = android.os.SystemClock.elapsedRealtime()
@@ -578,7 +620,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                 }
                 failures = 0
             }
-            val n = if (inj != null) inj.size else rec!!.read(buf, 0, buf.size)
+            val n = if (inj != null) inj.size else rec!!.read(buf, 0, if (ph == Phase.COMMAND) buf.size / 2 else buf.size)
             if (inj == null && n <= 0) {
                 if (n == AudioRecord.ERROR_DEAD_OBJECT || n == AudioRecord.ERROR_INVALID_OPERATION) {
                     try {
@@ -730,14 +772,24 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         lastVoice = now
                         said.clear()
                         saidSize = 0
+                        leadSize = 0
                         dropEarly()
+                        quickJob = null
+                        quickFor = 0
+                        hush = 0L
+                        voiced = 0
+                        vadSeen = false
                         loudest = 0.0
                         peak = 0.0
-                        if (Prefs.romanUrdu) urduWorker.execute { urduEar.prepare() }
+                        if (Prefs.romanUrdu) {
+                            quickWorker.execute { quickEar.prepare() }
+                            urduWorker.execute { urduEar.wakeUp() }
+                        }
                         pendingReplay?.let { rep ->
                             if (rep.isNotEmpty()) {
                                 asrStream!!.acceptWaveform(rep, SAMPLE_RATE)
                                 keepSaid(rep.copyOfRange((rep.size - LEAD).coerceAtLeast(0), rep.size), true)
+                                leadSize = saidSize
                             }
                         }
                         pendingReplay = null
@@ -799,6 +851,11 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         lastLoud = System.currentTimeMillis()
                         lastVoice = now
                     }
+                    if (acceptedSpeech) vadSeen = true
+                    if (crms < maxOf(0.006, noiseFloor * 3.0, loudest * 0.16)) hush += n * 1000L / SAMPLE_RATE else {
+                        hush = 0L
+                        voiced = saidSize + input.size
+                    }
                     if (acceptedSpeech) {
                         speechSeen = true
                         cmdHeard = true
@@ -809,18 +866,20 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     val s = asrStream!!
                     s.acceptWaveform(input, SAMPLE_RATE)
                     if (Prefs.romanUrdu) {
-                        keepSaid(input, speechSeen || commandFromWake)
+                        keepSaid(input, vadSeen || commandFromWake && now - cmdStart < 900L)
                         if (acceptedSpeech && !ended) dropEarly()
                         else if (early == null && speechEnded) startEarly()
                     }
+                    if (Prefs.romanUrdu && quickEar.ready && vadSeen && !answering && !ownerOnly && voiced > quickFor && (hush >= 100L || ended)) startQuick(voiced)
+                    val reflex = quickJob?.takeIf { it.isDone && voiced == quickFor && hush >= 100L }?.let { job -> runCatching { job.get() }.getOrNull() }.orEmpty()
                     // The bundled streaming encoder consumes 128 frames per step. After
                     // confirmed silence, expose its pending words without waiting to
                     // record a whole chunk of quiet. Real silence still controls dispatch.
-                    if (speechEnded && !tailPadded && !answering && now - lastVoice >= 150L) {
+                    if (reflex.isEmpty() && speechEnded && !tailPadded && !answering && now - lastVoice >= 150L) {
                         s.acceptWaveform(decoderTail, SAMPLE_RATE)
                         tailPadded = true
                     }
-                    while (a.isReady(s)) a.decode(s)
+                    while (reflex.isEmpty() && a.isReady(s)) a.decode(s)
                     val raw = a.getResult(s).text.trim()
                     val shown = if (commandFromWake) CommandParser.stripWake(raw) else raw
                     if (raw != lastText) {
@@ -830,19 +889,36 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         pause = CommandEndpoint.pauseMs(shown, Prefs.endPauseMs, answering)
                         main.post { if (session == generation && running) listener.onPartial(shown) }
                     }
-                    if (shown.isNotBlank()) {
+                    if (shown.isNotBlank() && (vadSeen || !commandFromWake)) {
                         speechSeen = true
                         cmdHeard = true
                     }
                     val elapsed = now - cmdStart
-                    val wait = Prefs.listenWaitSec * 1000L
-                    val wakeOnly = commandFromWake && !speechSeen && elapsed >= 1200 && now - lastVoice >= 950 && shown.isBlank()
+                    val wait = if (commandFromWake) minOf(Prefs.listenWaitSec * 1000L, 7000L) else Prefs.listenWaitSec * 1000L
+                    val wakeOnly = Prefs.wakeReply && commandFromWake && !speechSeen && elapsed >= 1200 && now - lastVoice >= 950 && shown.isBlank()
                     val settled = speechSeen && (CommandEndpoint.settled(
                         pause, now - lastSpeech, now - lastVoice, speechEnded, answering
                     ) || (!answering && speechEnded && now - lastSpeech >= 150L && earlyComplete(raw)))
-                    val done = wakeOnly || settled || (!speechSeen && (now - lastVoice >= wait || !ownerOnly && elapsed >= wait + 1500L)) || elapsed >= 20_000
+                    val done = reflex.isNotEmpty() || wakeOnly || settled || (!speechSeen && (now - lastVoice >= wait || !ownerOnly && elapsed >= wait + 1500L)) || elapsed >= 20_000
                     if (done) {
                         if (!advance(session, Phase.PAUSED)) continue
+                        lastVoiceAt = lastVoice
+                        if (reflex.isNotEmpty()) {
+                            val fromWake = commandFromWake
+                            lastLoudness = (peak * 1000).toInt()
+                            lastHadSpeech = true
+                            lastEar = "quick ear"
+                            said.clear()
+                            saidSize = 0
+                            dropEarly()
+                            quickJob = null
+                            asrStream?.release()
+                            asrStream = null
+                            main.post { if (session == generation && running) listener.onFinal(reflex, fromWake) }
+                            SkylaLog.add("HEARD", "${elapsed} ms, speech, loudness $lastLoudness, quick ear took ${quickEar.lastMs} ms")
+                            SkylaLog.words("quick ear", reflex)
+                            continue
+                        }
                         if (!tailPadded) s.acceptWaveform(decoderTail, SAMPLE_RATE)
                         s.inputFinished()
                         while (a.isReady(s)) a.decode(s)
@@ -864,6 +940,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
                             if (fromWake) CommandParser.stripWake(fin) else fin, if (fromWake) CommandParser.stripWake(urdu) else urdu, dictating
                         ) { who -> score(who) }
                         SkylaLog.add("HEARD", "${elapsed} ms, ${if (speechSeen) "speech" else "no speech"}, loudness ${(peak * 1000).toInt()}, ${if (quick) "plain english" else "then waited ${android.os.SystemClock.elapsedRealtime() - asked} ms"}")
+                        lastEar = if (urdu.isBlank() || chosen == fin) "english ear" else "urdu ear"
                         SkylaLog.words("english ear", fin)
                         SkylaLog.words("urdu ear", urdu)
                         asrStream?.release()
@@ -900,6 +977,8 @@ class ListenEngine(context: Context, private val listener: Listener) {
         cachedVoice = null
         speaker?.close()
         speaker = null
+        quickWorker.execute { quickEar.release() }
+        quickWorker.shutdown()
         urduWorker.execute { urduEar.release() }
         urduWorker.shutdown()
         kwsStream = null

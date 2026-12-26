@@ -31,8 +31,8 @@ android {
         applicationId = "com.skyla.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "4.1.0"
+        versionCode = 26
+        versionName = "5.0.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -127,5 +127,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
 }

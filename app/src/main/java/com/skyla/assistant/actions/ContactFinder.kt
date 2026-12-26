@@ -36,11 +36,31 @@ object ContactFinder {
 
     private fun rows(context: Context): List<Row> {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (kept.isNotEmpty() && now - keptAt < 60_000L) return kept
+        if (kept.isNotEmpty()) {
+            if (now - keptAt >= 60_000L) freshen(context)
+            return kept
+        }
         return load(context).also {
             kept = it
             keptAt = now
         }
+    }
+
+    @Volatile private var loading = false
+
+    fun freshen(context: Context) {
+        if (loading || !hasPermission(context)) return
+        loading = true
+        Thread({
+            try {
+                val now = android.os.SystemClock.elapsedRealtime()
+                kept = load(context)
+                keptAt = now
+            } catch (_: Throwable) {
+            } finally {
+                loading = false
+            }
+        }, "skyla-contacts").start()
     }
 
     private fun load(context: Context): List<Row> {

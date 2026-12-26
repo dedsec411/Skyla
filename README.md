@@ -1,3 +1,17 @@
+## What's new in 5.0.0 (build 26)
+
+Speed. Nothing here has been measured on a phone yet. The activity log now has SPEED lines with the real times.
+
+- Quick ear: a 3 million parameter Urdu ear (the big one has about 120 million) that runs in every short pause. Fixed, harmless commands such as "torch on karo", "awaz kam karo" or "whatsapp kholo" act as soon as it is sure, without waiting for the big ear. Calls, messages, alarms and anything unclear still go to the big ear.
+- Her fixed replies are made once in the background and kept on the phone, so they play at once.
+- After "Skyla" she beeps and listens straight away. The spoken "Yes?" is off by default.
+- Say "Skyla" while she is talking and she stops and listens.
+- The app list and contacts refresh in the background. Before, a command could wait while the app list was rebuilt every 30 minutes.
+- The big Urdu ear is woken as soon as you call her, so it is not cold when you finish speaking.
+- Online answers: Google's quickest model is asked first and the chosen one after 1.5 seconds. She says a short filler after half a second if the line is ready.
+- Live talk (optional, off by default): a real-time voice conversation through Google's Live API with your own Gemini key. Say "live" or "baat karo". Microphone sound goes to Google while it is on. Safe phone actions work inside it. Calls and messages leave Live and ask for a yes on the phone. Reading messages, notifications or the screen is refused.
+- Live talk was tested against a mock server, not Google's.
+
 ## What's new in 4.1.0 (build 25)
 
 Fixes traced from a phone log of 4.0.

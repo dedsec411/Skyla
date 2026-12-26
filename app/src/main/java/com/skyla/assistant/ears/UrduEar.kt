@@ -49,9 +49,20 @@ class UrduEar(private val context: Context) {
         }
     }
 
+    private var usedAt = 0L
+
+    @Synchronized fun wakeUp() {
+        if (!prepare()) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - usedAt < 90_000L) return
+        usedAt = now
+        runCatching { warmUp() }
+    }
+
     @Synchronized fun hear(samples: FloatArray): String {
         val r = recognizer ?: return ""
         if (samples.size < 4800) return ""
+        usedAt = android.os.SystemClock.elapsedRealtime()
         val started = System.currentTimeMillis()
         val stream = r.createStream()
         return try {

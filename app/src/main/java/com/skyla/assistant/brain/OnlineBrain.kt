@@ -175,7 +175,7 @@ Context: now is $now. Battery $battery%.
         val began = System.currentTimeMillis()
         val chosen = Prefs.aiModel
         val quick = AiShape.backup(endpoint, chosen)
-        val quickFirst = quick != null && began < quickUntil
+        val quickFirst = quick != null && (Prefs.fastAnswers || began < quickUntil)
         val order = if (quickFirst) listOf(quick!!, chosen) else listOfNotNull(chosen, quick)
         val open = java.util.Collections.synchronizedList(mutableListOf<java.net.HttpURLConnection>())
         fun request(model: String): () -> String? = {
@@ -185,7 +185,7 @@ Context: now is $now. Battery $battery%.
         }
         asking = true
         val won = try {
-            AiRace.run(request(order[0]), order.getOrNull(1)?.let { request(it) }, if (quickFirst) 3500L else 1800L, TOTAL, ::canSend)
+            AiRace.run(request(order[0]), order.getOrNull(1)?.let { request(it) }, if (quickFirst) 1500L else 1200L, TOTAL, ::canSend)
         } catch (e: Net.HttpError) {
             com.skyla.assistant.core.SkylaLog.add("AI", "refused with ${e.code} after ${System.currentTimeMillis() - began} ms from ${Prefs.aiProvider}, ${chosen.take(60)}")
             recordError(endpoint, e.code)
@@ -305,7 +305,7 @@ Context: now is $now. Battery $battery%.
         else -> null
     }
 
-    private fun toCmd(o: JSONObject?): Cmd? {
+    internal fun toCmd(o: JSONObject?): Cmd? {
         if (o == null) return null
         fun s(k: String) = o.optString(k, "").trim()
         fun i(k: String): Int? = if (o.has(k) && !o.isNull(k)) o.optInt(k) else null

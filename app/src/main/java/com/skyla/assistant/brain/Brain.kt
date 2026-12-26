@@ -184,6 +184,17 @@ object Brain {
         ))
     }
 
+    fun rehearse(context: Context) {
+        for (t in listOf("torch on karo", "bilal ko call karo", "open youtube")) {
+            val c = CommandParser.parse(CommandParser.clean(t))
+            urdu(context, t, c)
+            CommandEndpoint.complete(t)
+        }
+        ContactFinder.best(context, "bilal")
+        com.skyla.assistant.actions.AppIndex.ranked(context, "youtube")
+        com.skyla.assistant.voice.UrduVoice.line("Opening YouTube!")
+    }
+
     fun saysThanks(raw: String): Boolean {
         val t = CommandParser.clean(raw)
         return Prefs.romanUrdu && CommandParser.parse(t) == null && RomanUrdu.translate(t)?.let { it.sure && it.trust >= 0.7f && it.english == "thank you" } == true

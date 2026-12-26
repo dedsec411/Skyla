@@ -317,6 +317,10 @@ fun SettingsScreen(onBack: () -> Unit) {
             Section("CONVERSATION") {
                 var talk by remember { mutableStateOf(Prefs.keepTalking) }
                 var askCall by remember { mutableStateOf(Prefs.confirmCalls) }
+                var over by remember { mutableStateOf(Prefs.talkOver) }
+                var yes by remember { mutableStateOf(Prefs.wakeReply) }
+                ToggleRow("Interrupt me", "Say \"Skyla\" while I'm talking and I'll stop and listen.", over) { over = it; Prefs.talkOver = it }
+                ToggleRow("Say \"Yes?\" when called", "Off is faster: I beep and listen straight away.", yes) { yes = it; Prefs.wakeReply = it }
                 ToggleRow("Keep talking", "After each answer I keep listening until you say thanks, go quiet or open an app.", talk) { talk = it; Prefs.keepTalking = it }
                 var urdu by remember { mutableStateOf(Prefs.romanUrdu) }
                 ToggleRow("Roman Urdu commands", "Skyla has a second ear trained for Urdu. Say things like \"ammi ko call karo\", \"torch on karo\" or \"whatsapp kholo\". I still answer in English.", urdu) { urdu = it; Prefs.romanUrdu = it }
@@ -543,6 +547,22 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Prefs.shareScreen = it
                         if (!it) AppAgent.stop()
                     } else testResult = "Enter a valid HTTPS provider URL first."
+                }
+                Spacer(Modifier.height(8.dp))
+                var quickAi by remember { mutableStateOf(Prefs.fastAnswers) }
+                if (provider == "gemini") ToggleRow("Fast answers", "Ask Google's quickest model first. Off: your chosen model first, a little smarter and slower.", quickAi) { quickAi = it; Prefs.fastAnswers = it }
+                var liveOn by remember { mutableStateOf(Prefs.liveTalk) }
+                var liveCall by remember { mutableStateOf(Prefs.liveOnWake) }
+                var liveVoice by remember { mutableStateOf(Prefs.liveVoice) }
+                ToggleRow("Live talk", "A real voice conversation you can interrupt. Say \"Skyla, live\" or \"baat karo\". While it's on, your microphone sound goes to Google with your own Gemini key. It stops when you say bye, lock the phone or go quiet.", liveOn) {
+                    liveOn = it
+                    Prefs.liveTalk = it
+                }
+                if (liveOn) {
+                    ToggleRow("Go live when I say Skyla", "Every call opens Live talk when you're online. Commands then go through Google too.", liveCall) { liveCall = it; Prefs.liveOnWake = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (v in listOf("Leda", "Aoede", "Kore", "Zephyr")) Chip(v, liveVoice == v) { liveVoice = v; Prefs.liveVoice = v }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

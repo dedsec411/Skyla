@@ -61,7 +61,22 @@ object AppIndex {
 
     fun all(context: Context, force: Boolean = false): List<AppEntry> {
         val now = System.currentTimeMillis()
-        if (!force && cache.isNotEmpty() && now - loadedAt < 30 * 60_000L) return cache
+        if (!force && cache.isNotEmpty()) {
+            if (now - loadedAt >= 30 * 60_000L && !refreshing) {
+                refreshing = true
+                Thread({
+                    try {
+                        val before = cache
+                        all(context, force = true)
+                        if (before != cache) _changes.value++
+                    } catch (_: Throwable) {
+                    } finally {
+                        refreshing = false
+                    }
+                }, "skyla-apps").apply { priority = Thread.MIN_PRIORITY }.start()
+            }
+            return cache
+        }
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val list: List<ResolveInfo> = pm.queryIntentActivities(intent, 0)
@@ -72,6 +87,15 @@ object AppIndex {
             .sortedBy { it.label.lowercase() }
         loadedAt = now
         return cache
+    }
+
+    @Volatile private var refreshing = false
+
+    private val liked = listOf("whatsapp", "instagram", "youtube", "tiktok", "snapchat", "facebook", "messenger", "chrome", "camera", "gallery", "gmail", "maps", "spotify", "netflix", "telegram", "daraz", "easypaisa", "jazzcash", "capcut", "calculator", "play store", "samsung notes", "linkedin", "x")
+
+    fun popular(context: Context): List<String> {
+        val apps = all(context)
+        return liked.mapNotNull { l -> apps.firstOrNull { it.label.lowercase() == l }?.label }
     }
 
     private val _changes = kotlinx.coroutines.flow.MutableStateFlow(0)

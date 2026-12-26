@@ -6,7 +6,10 @@ object Modes {
     private val off = Regex("\\b(off|band|stop|hatao|khatam|exit|close)\\b")
     private val clip = Regex("^(?:(?:make|create|record) (?:a |me a )?(?:voice )?clip|(?:voice |awaz )?clip banao|apni awaz mein (?:clip|kuch) banao)(?: (?:saying|that says|ke) (.+))?$")
 
+    private val live = Regex("^(?:(?:go |start |open )?live(?: (?:talk|mode|chat|baat karo|baat karte hain|karo|chalao|on|on karo))?|(?:mujh se |mere sath |mere saath )?(?:baat karo|baatein karo|gup shup karo|gupshup karo|gap shap karo)|(?:chalo |aao )?(?:baat karte hain|baatein karte hain|gup shup karte hain)|let'?s (?:talk|chat|have a chat)|talk (?:to|with) me|chat with me)$")
+
     fun parse(t: String): Cmd? {
+        if (live.matches(t)) return Cmd.Control("live")
         if (Madad.wanted(t)) return Cmd.Madad
         easy.find(t)?.let { return Cmd.Mode("easy", !off.containsMatchIn(it.groupValues[1])) }
         bike.find(t)?.let { return Cmd.Mode("bike", !off.containsMatchIn(it.groupValues[1])) }

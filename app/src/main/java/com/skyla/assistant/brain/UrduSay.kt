@@ -20,6 +20,15 @@ object UrduSay {
     @Volatile var mood = ""
 
     val loaded get() = rules.isNotEmpty()
+    @Volatile private var plainUrdu: List<String> = emptyList()
+    @Volatile private var plainEnglish: List<String> = emptyList()
+
+    fun readyEnglish(): List<String> = plainEnglish
+
+    fun readyScripts(): List<String> {
+        val own = moods[mood].orEmpty().values.flatten().filter { !it.contains('{') }
+        return (own.take(120) + plainUrdu).distinct().map { script(it) }
+    }
 
     private val slotRe = Regex("\\{([a-z]\\d?)\\}")
 
@@ -41,6 +50,8 @@ object UrduSay {
     fun load(lines: String, dictionary: String) {
         val out = mutableListOf<Rule>()
         val mood = HashMap<String, MutableMap<String, List<String>>>()
+        val urduOnes = mutableListOf<String>()
+        val englishOnes = mutableListOf<String>()
         for (raw in lines.lines()) {
             if (" => " !in raw) continue
             val (left, right) = raw.split(" => ", limit = 2)
@@ -48,6 +59,10 @@ object UrduSay {
             if (left.startsWith("[")) {
                 mood.getOrPut(left.substringBefore(']').drop(1)) { HashMap() }[left.substringAfter(']').trim()] = says
                 continue
+            }
+            if ('{' !in left) {
+                urduOnes.addAll(says)
+                englishOnes.addAll(left.split(" | "))
             }
             for (one in left.split(" | ")) {
                 val bonus = if ("{g}" in one) 6 else 0
@@ -80,6 +95,8 @@ object UrduSay {
         loose = wide
         exact = same
         moods = mood
+        plainUrdu = urduOnes.distinct()
+        plainEnglish = englishOnes.distinct()
         rules = out.sortedByDescending { it.weight }
         synchronized(made) { made.clear() }
     }

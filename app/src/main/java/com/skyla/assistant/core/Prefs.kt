@@ -184,6 +184,27 @@ object Prefs {
         get() = bool("skyla_lock", true)
         set(v) = putBool("skyla_lock", v)
 
+    var wakeReply: Boolean
+        get() = bool("wake_reply", false)
+        set(v) = putBool("wake_reply", v)
+    var talkOver: Boolean
+        get() = bool("talk_over", true)
+        set(v) = putBool("talk_over", v)
+    var fastAnswers: Boolean
+        get() = bool("fast_answers", true)
+        set(v) = putBool("fast_answers", v)
+    var liveTalk: Boolean
+        get() = bool("live_talk", false)
+        set(v) = putBool("live_talk", v)
+    var liveOnWake: Boolean
+        get() = bool("live_on_wake", false)
+        set(v) = putBool("live_on_wake", v)
+    var liveVoice: String
+        get() = str("live_voice", "Leda")
+        set(v) = putStr("live_voice", v)
+    var liveModel: String
+        get() = str("live_model", "")
+        set(v) = putStr("live_model", v)
     var wakeDoubleCheck: Boolean
         get() = bool("wake_double_check", true)
         set(v) = putBool("wake_double_check", v)
