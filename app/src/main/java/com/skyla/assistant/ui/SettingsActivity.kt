@@ -310,6 +310,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Text("Fewer false alarms", fontFamily = Sky.Rajdhani, fontSize = 13.sp, color = Sky.TextDim, modifier = Modifier.weight(1f))
                     Text("Hears you easier", fontFamily = Sky.Rajdhani, fontSize = 13.sp, color = Sky.TextDim)
                 }
+                var twice by remember { mutableStateOf(Prefs.wakeDoubleCheck) }
+                ToggleRow("Double-check my name", "I listen to the last two seconds again before I react, so other talk wakes me less. If I miss you, call me again and I'll answer.", twice) { twice = it; Prefs.wakeDoubleCheck = it }
             }
 
             Section("CONVERSATION") {

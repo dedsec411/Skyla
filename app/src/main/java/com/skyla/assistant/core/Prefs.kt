@@ -184,6 +184,12 @@ object Prefs {
         get() = bool("skyla_lock", true)
         set(v) = putBool("skyla_lock", v)
 
+    var wakeDoubleCheck: Boolean
+        get() = bool("wake_double_check", true)
+        set(v) = putBool("wake_double_check", v)
+    var appControlSeen: Boolean
+        get() = bool("app_control_seen", false)
+        set(v) = putBool("app_control_seen", v)
     var wakeSensitivity: Float
         get() = flt("wake_sensitivity", 0.65f)
         set(v) = putFlt("wake_sensitivity", v)

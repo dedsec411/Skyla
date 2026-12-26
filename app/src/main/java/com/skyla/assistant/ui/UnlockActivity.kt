@@ -89,6 +89,28 @@ object LockHud {
         }
     }
 
+    private var screenHold: PowerManager.WakeLock? = null
+
+    @Suppress("DEPRECATION")
+    @Synchronized fun holdScreen(ctx: Context, on: Boolean) {
+        try {
+            if (!on) {
+                screenHold?.let { if (it.isHeld) it.release() }
+                screenHold = null
+                return
+            }
+            val pm = ctx.getSystemService(PowerManager::class.java) ?: return
+            val lock = screenHold ?: pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "skyla:talking"
+            ).apply { setReferenceCounted(false) }.also { screenHold = it }
+            lock.acquire(40_000)
+        } catch (t: Throwable) {
+            SkylaLog.error("LOCK", t)
+        }
+    }
+
+    fun lockWaiting(): Boolean = current?.get()?.let { !it.isFinishing && it.lockMode } == true
+
     @Volatile private var checking = 0
 
     fun openOwn(ctx: Context, intent: Intent, what: String) {
@@ -108,7 +130,8 @@ object LockHud {
         val id = ++checking
         Handler(Looper.getMainLooper()).postDelayed({
             if (id != checking || !UnlockGate.needsUnlock(ctx)) return@postDelayed
-            if (started && (what == "madad screen" || current?.get()?.isFinishing == false)) SkylaLog.add("LOCK", "$what is up")
+            val seen = current?.get()?.hasWindowFocus() == true || ctx.getSystemService(PowerManager::class.java)?.isInteractive != true
+            if (started && (what == "madad screen" || current?.get()?.isFinishing == false)) SkylaLog.add("LOCK", if (seen || what == "madad screen") "$what is up" else "$what opened but isn't in front")
             else SkylaLog.add("LOCK", "Android blocked the $what (display over apps ${if (android.provider.Settings.canDrawOverlays(ctx)) "on" else "off"}, accessibility ${if (SkylaAccessibilityService.instance != null) "on" else "off"})")
         }, 1500)
     }

@@ -14,6 +14,25 @@ object Notifs {
     const val CH_WAKE = "skyla_wake"
     const val ID_SERVICE = 7001
     private const val ID_ASLEEP = 7002
+    private const val ID_CONTROL = 7003
+
+    fun appControl(context: Context, lost: Boolean) {
+        try {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            if (!lost) return nm.cancel(ID_CONTROL)
+            val open = PendingIntent.getActivity(context, 10, Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val text = "Android turned off Skyla's accessibility access. Without it I can't work inside other apps, and the lock screen may not open. Tap, then turn Skyla on."
+            nm.notify(ID_CONTROL, NotificationCompat.Builder(context, CH_REMIND)
+                .setSmallIcon(R.drawable.ic_skyla_core)
+                .setContentTitle("App control is off")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
+        } catch (_: Throwable) {
+        }
+    }
 
     fun asleep(context: Context) {
         try {

@@ -27,6 +27,11 @@ object Hearing {
         }
     }
 
+    fun forMe(loud: Int, before: Int, text: String, asked: Boolean): Boolean {
+        val words = text.trim().split(" ").count { it.length > 1 }
+        return before >= 40 && loud >= 40 && words >= 2 && loud * 10 >= before * (if (asked) 5 else 7)
+    }
+
     fun repeats(before: String?, now: String): Boolean {
         val a = before?.lowercase()?.split(" ")?.filter { it.length > 1 }?.toSet().orEmpty()
         val b = now.lowercase().split(" ").filter { it.length > 1 }.toSet()

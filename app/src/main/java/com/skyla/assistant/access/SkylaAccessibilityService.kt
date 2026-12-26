@@ -37,6 +37,8 @@ class SkylaAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        com.skyla.assistant.core.Prefs.appControlSeen = true
+        com.skyla.assistant.core.Notifs.appControl(this, false)
     }
 
     override fun onDestroy() {

@@ -37,8 +37,9 @@ object Net {
         }
     }
 
-    fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 30000): String {
+    fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 30000, opened: (HttpURLConnection) -> Unit = {}): String {
         val c = URL(url).openConnection() as HttpURLConnection
+        opened(c)
         c.instanceFollowRedirects = false
         c.requestMethod = "POST"
         c.connectTimeout = timeoutMs

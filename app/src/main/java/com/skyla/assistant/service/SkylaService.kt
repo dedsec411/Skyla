@@ -105,7 +105,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) {
                 VoiceEnrollment.cancel()
-                cancelSession()
+                cancelSession("the screen turned off")
             } else if (intent.action == Intent.ACTION_SCREEN_ON && isIdleMode()) {
                 goIdle()
             }
@@ -118,14 +118,15 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     // Samsung can defer or drop an activity launch while the display is off.
+                    val ready = com.skyla.assistant.ui.LockHud.lockWaiting()
                     handler.postDelayed({
                         if (Prefs.skylaLock && pm.isInteractive && km.isKeyguardLocked && !inCall() &&
                             !com.skyla.assistant.ui.LockHud.isLockScreenUp() &&
                             !inConvo) {
-                            SkylaLog.add("LOCK", "screen-on retry")
+                            SkylaLog.add("LOCK", if (ready) "screen-on retry, it was open but not in front" else "screen-on retry")
                             com.skyla.assistant.ui.LockHud.showLock(this@SkylaService)
                         }
-                    }, 100)
+                    }, if (ready) 1200L else 100L)
                 }
             }
         }
@@ -195,8 +196,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         SkylaLog.add("SERVICE", "started")
         engine.start()
         com.skyla.assistant.actions.PlannerAlarms.schedule(this)
-        SkylaVoice.warmUp(this)
-        handler.postDelayed({ if (Prefs.replyLang != "urdu") SkylaVoice.prewarm(this, Persona.instant) }, 12_000)
+        com.skyla.assistant.voice.UrduVoice.start(this)
         overlay = SkylaOverlay(this, lifecycleScope)
         try {
             tone = ToneGenerator(AudioManager.STREAM_MUSIC, 45)
@@ -215,6 +215,20 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         }
         if (isIdleMode()) goIdle()
         handler.postDelayed(callWatcher, 3000)
+        handler.postDelayed({ checkAppControl() }, 20_000)
+    }
+
+    private fun checkAppControl() {
+        if (!Prefs.appControlSeen || com.skyla.assistant.access.SkylaAccessibilityService.instance != null) return
+        val on = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().contains(packageName)
+        if (on) return
+        SkylaLog.add("SERVICE", "app control is off in Android's accessibility settings")
+        Notifs.appControl(this, true)
+    }
+
+    override fun onEarsReady() {
+        SkylaVoice.warmUp(this)
+        handler.postDelayed({ if (Prefs.replyLang != "urdu") SkylaVoice.prewarm(this, Persona.instant) }, 4000)
     }
 
     override fun onTrimMemory(level: Int) {
@@ -273,7 +287,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         if (!running) return START_NOT_STICKY
         if (intent?.action == ACTION_VOICE_SETUP) {
             SkylaState.error("")
-            cancelSession()
+            cancelSession("voice setup")
             return START_STICKY
         }
         if ((VoiceEnrollment.active || com.skyla.assistant.ears.VoiceLab.active) && intent?.action != ACTION_STOP) return START_STICKY
@@ -296,8 +310,8 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                     SkylaState.set(Mode.LISTENING)
                     ArmourAudio.begin(this, onReady = {
                         if (pendingTurn == turn && !inCall() && !VoiceEnrollment.active) beginCommand()
-                        else cancelSession()
-                    }, onLost = { cancelSession() })
+                        else cancelSession("call or voice setup")
+                    }, onLost = { cancelSession("Bluetooth mic lost") })
                 } else beginCommand()
             }
             ACTION_STOP -> {
@@ -362,12 +376,14 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 val initial = turn
                 handler.postDelayed({ if (turn == initial && isIdleMode() && !UnlockGate.needsUnlock(this)) speakOnly(Persona.intro()) }, 1200)
             }
-            ACTION_CANCEL -> cancelSession()
+            ACTION_CANCEL -> cancelSession("you closed it")
         }
         return START_STICKY
     }
 
-    private fun cancelSession() {
+    private fun cancelSession(why: String) {
+        if (inConvo || !isIdleMode()) SkylaLog.add("CONVO", "cancelled ($why) while ${SkylaState.status.value.mode.name.lowercase()}")
+        com.skyla.assistant.ui.LockHud.holdScreen(this, false)
         turn++
         resumeText = null
         followUpTurn = false
@@ -401,10 +417,10 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             if (inCall()) {
                 if (VoiceEnrollment.active) {
                     VoiceEnrollment.cancel()
-                    cancelSession()
+                    cancelSession("phone call")
                 }
                 if (!isIdleMode()) {
-                    cancelSession()
+                    cancelSession("phone call")
                     pausedForCall = true
                 }
                 com.skyla.assistant.ui.LockHud.closeAll()
@@ -541,12 +557,17 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             val pm = getSystemService(PowerManager::class.java)
             convoScreenWasOff = pm?.isInteractive == false
             convoMisses = 0
+            convoLoud = 0
+            askedAgain = false
             strayText = null
             com.skyla.assistant.brain.OnlineBrain.warm(this)
             SkylaLog.add("CONVO", "start" + if (convoScreenWasOff) " (screen was off)" else "")
         }
         inConvo = true
-        if (com.skyla.assistant.ui.UnlockGate.needsUnlock(this)) com.skyla.assistant.ui.LockHud.show(this)
+        if (com.skyla.assistant.ui.UnlockGate.needsUnlock(this)) {
+            com.skyla.assistant.ui.LockHud.show(this)
+            com.skyla.assistant.ui.LockHud.holdScreen(this, true)
+        }
     }
 
     private fun endConvo(myTurn: Int, delayMs: Long, why: String) {
@@ -556,6 +577,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
         }
         inConvo = false
         SkylaLog.add("CONVO", "end ($why)")
+        com.skyla.assistant.ui.LockHud.holdScreen(this, false)
         val relock = convoScreenWasOff
         handler.postDelayed({
             if (myTurn != turn) return@postDelayed
@@ -584,6 +606,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
 
     private fun beginCommand(quiet: Boolean = false) {
         turn++
+        if (inConvo && UnlockGate.needsUnlock(this)) com.skyla.assistant.ui.LockHud.holdScreen(this, true)
         brainJob?.cancel()
         SkylaVoice.interrupt()
         stt.abort()
@@ -641,17 +664,27 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
                 SkylaVoice.speak(this, hi) { if (myTurn == turn) beginCommand(quiet = true) }
                 return
             }
+            if (inConvo && !askedAgain && engine.lastHadSpeech && engine.lastLoudness >= maxOf(20, convoLoud / 3)) {
+                askedAgain = true
+                val myTurn = turn
+                val sorry = Persona.didntCatch()
+                SkylaLog.add("CONVO", "heard speech but no words, asking again")
+                SkylaState.reply(com.skyla.assistant.voice.UrduVoice.show(sorry))
+                SkylaState.set(Mode.SPEAKING)
+                SkylaVoice.speak(this, sorry) { if (myTurn == turn) beginCommand(quiet = true) }
+                return
+            }
             SkylaState.reply("")
-            endConvo(turn, 0, "silence")
+            endConvo(turn, 0, if (engine.lastHadSpeech) "no words in it" else "silence")
             return
         }
-        handleText(cmd)
+        handleText(cmd, engine.lastLoudness)
     }
 
     override fun onEngineError(message: String) {
         SkylaState.error(message)
         if (SkylaState.status.value.mode == Mode.LISTENING) {
-            cancelSession()
+            cancelSession("microphone problem")
         } else if (engine.phase == ListenEngine.Phase.PAUSED && SkylaState.status.value.mode == Mode.WAKE) {
             SkylaState.set(Mode.SLEEPING)
             holdWakeLock(false)
@@ -661,7 +694,10 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
     private var thinkStart = 0L
 
 
-    private fun handleText(raw: String) {
+    private var convoLoud = 0
+    private var askedAgain = false
+
+    private fun handleText(raw: String, loud: Int = 0) {
         if (VoiceEnrollment.active) return
         Actions.cancelDeferred()
         turn++
@@ -685,7 +721,9 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             }
             val before = strayText
             strayText = null
-            if (!Brain.wouldUnderstand(this, low) && !Brain.struggled && !com.skyla.assistant.brain.Hearing.repeats(before, low)) {
+            val forMe = com.skyla.assistant.brain.Hearing.forMe(loud, convoLoud, low, before != null)
+            if (forMe && !Brain.wouldUnderstand(this, low)) SkylaLog.add("CONVO", "as loud as you were before, so I'll answer")
+            if (!forMe && !Brain.wouldUnderstand(this, low) && !Brain.struggled && !com.skyla.assistant.brain.Hearing.repeats(before, low)) {
                 SkylaLog.words("not sure", low)
                 if (before == null) {
                     SkylaLog.add("CONVO", "not sure that was for me, listening once more")
@@ -706,6 +744,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             respond(Reply(Persona.bye(low.contains("thank"))), myTurn)
             return
         }
+        convoLoud = maxOf(convoLoud, loud)
         val followUp = Brain.takePending()
         if (followUp !is com.skyla.assistant.brain.Pending.AgentConfirm) {
             com.skyla.assistant.actions.AppAgent.stop()
@@ -723,7 +762,7 @@ class SkylaService : LifecycleService(), ListenEngine.Listener {
             } ?: Reply("Sorry, that took too long. Try again?").also { SkylaLog.add("BRAIN", "timed out") }
             if (myTurn != turn) return@launch
             if (!startedLocked && UnlockGate.needsUnlock(this@SkylaService)) {
-                cancelSession()
+                cancelSession("the phone locked")
                 return@launch
             }
             Brain.takeAfterUnlock()?.let {

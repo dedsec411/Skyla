@@ -185,6 +185,7 @@ object SkylaVoice {
 
     fun speakUrdu(context: Context, script: String) {
         val app = context.applicationContext
+        speakCalledAt = System.currentTimeMillis()
         gen++
         stop()
         val myGen = gen

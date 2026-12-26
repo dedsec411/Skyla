@@ -1,3 +1,19 @@
+## What's new in 4.1.0 (build 25)
+
+Fixes traced from a phone log of 4.0.
+
+- Online answers work again. 3.1 asked Gemini for "minimal" thinking, which its newer Flash models refuse, and the fallback then used full thinking and ran past the 9 second limit. She now asks for "low", and if there is no answer after 1.8 seconds the quicker gemini-flash-lite-latest is asked as well. The first answer wins. After two late answers the quick model goes first for 30 minutes. Both use the same Google key. Settings, Test shows the model and time.
+- Fewer false wake-ups. A second check listens to the last 2.5 seconds again before she reacts. On synthetic calls it kept 237 of 247, and on real Urdu speech it dropped 25 of 29 false wakes. Two calls within 8 seconds always get through. Settings, Double-check my name turns it off.
+- A leftover piece of the wake word is no longer treated as a command.
+- When she hears speech but no words, she asks once more instead of going quiet.
+- A follow-up as loud as the first command is answered instead of ignored.
+- The screen stays on while you talk to her on the lock screen.
+- The wake word loads first, before the other models, and the voice loads last.
+- The Skyla lock screen is not opened a second time when it is already there.
+- A notification says so when Android turns off Skyla's accessibility access.
+- The log now says why a conversation was cancelled.
+- Not measured on a phone, and not tried against Google's real servers.
+
 ## What's new in 4.0.0 (build 24)
 
 - Her own Pakistani Urdu voice, built in, so Google's voice is no longer needed. About 7,600 words have their pronunciation spelled out, and Urdu and English now play at the same volume. Settings, Urdu voice switches back to Google.

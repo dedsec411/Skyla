@@ -38,6 +38,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
         fun onPartial(text: String)
         fun onFinal(text: String, fromWake: Boolean)
         fun onEngineError(message: String)
+        fun onEarsReady()
     }
 
     enum class Phase { IDLE, WAKE, COMMAND, ENROLL, PAUSED }
@@ -66,7 +67,12 @@ class ListenEngine(context: Context, private val listener: Listener) {
     private var kwsSensitivity = -1f
     private var wakeList = ""
     private var kwsName = ""
-    private var asr: OnlineRecognizer? = null
+    @Volatile private var asr: OnlineRecognizer? = null
+    @Volatile var lastLoudness = 0
+        private set
+    @Volatile var lastHadSpeech = false
+        private set
+    private var refusedAt = 0L
     private var asrStream: OnlineStream? = null
     private var vad: Vad? = null
     private var speaker: SpeakerEmbeddingExtractor? = null
@@ -412,6 +418,46 @@ class ListenEngine(context: Context, private val listener: Listener) {
 
     private val QUIET_RMS = 0.002
 
+    private fun reallyCalled(spotter: KeywordSpotter, heard: FloatArray): Boolean {
+        val a = asr ?: return true
+        val began = android.os.SystemClock.elapsedRealtime()
+        val strict = spotter.createStream(WakeCheck.STRICT)
+        if (strict.ptr != 0L) try {
+            strict.acceptWaveform(FloatArray(3200), SAMPLE_RATE)
+            strict.acceptWaveform(heard.copyOfRange((heard.size - 28_800).coerceAtLeast(0), heard.size), SAMPLE_RATE)
+            strict.acceptWaveform(FloatArray(6400), SAMPLE_RATE)
+            while (spotter.isReady(strict)) {
+                spotter.decode(strict)
+                if (spotter.getResult(strict).keyword.isNotBlank()) return true
+            }
+        } finally {
+            strict.release()
+        }
+        val s = a.createStream()
+        val text = try {
+            s.acceptWaveform(heard, SAMPLE_RATE)
+            s.acceptWaveform(decoderTail, SAMPLE_RATE)
+            while (a.isReady(s)) a.decode(s)
+            a.getResult(s).text.trim()
+        } finally {
+            s.release()
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (WakeCheck.like(text)) {
+            SkylaLog.add("WAKE", "checked in ${now - began} ms")
+            return true
+        }
+        if (WakeCheck.repeated(refusedAt, now)) {
+            refusedAt = 0L
+            SkylaLog.add("WAKE", "called twice, answering")
+            return true
+        }
+        refusedAt = now
+        SkylaLog.add("WAKE", "ignored, that wasn't my name (${now - began} ms)")
+        SkylaLog.words("sounded like", text)
+        return false
+    }
+
 
     private var quietMs = 0L
     private var gated = false
@@ -420,18 +466,18 @@ class ListenEngine(context: Context, private val listener: Listener) {
     private fun loop() {
         val t0 = android.os.SystemClock.elapsedRealtime()
         // Independent native models. Join before handing either model to the audio loop.
-        val loadCommands = java.util.concurrent.FutureTask { buildAsr() }
-        try {
-            Thread(loadCommands, "skyla-load-asr").start()
-            try {
-                buildKws()
-                buildVad()
-            } finally {
-                loadCommands.get()
-            }
+        val loadCommands = java.util.concurrent.FutureTask {
+            buildAsr()
             ready = true
-            if (Prefs.romanUrdu) urduWorker.execute { urduEar.prepare() }
             SkylaLog.add("ENGINE", "ears ready in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            if (Prefs.romanUrdu && running) urduWorker.execute { urduEar.prepare() }
+            main.post { if (running) listener.onEarsReady() }
+        }
+        try {
+            buildKws()
+            buildVad()
+            SkylaLog.add("ENGINE", "wake word ready in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            Thread(loadCommands, "skyla-load-asr").start()
         } catch (t: Throwable) {
             kwsStream?.release()
             kws?.release()
@@ -635,6 +681,10 @@ class ListenEngine(context: Context, private val listener: Listener) {
                                 ringFilled = 0
                                 break
                             }
+                            if (!ownerOnly && Prefs.wakeDoubleCheck && !r.keyword.startsWith("JAAN") && !reallyCalled(k, history)) {
+                                resetKws = true
+                                break
+                            }
                             if (session != generation || VoiceEnrollment.active) break
                             pendingReplay = wake
                             commandFromWake = true
@@ -649,6 +699,15 @@ class ListenEngine(context: Context, private val listener: Listener) {
                     }
                 } else if (ph == Phase.COMMAND) {
                     val crms = sqrt(acc / samples.size.coerceAtLeast(1))
+                    if (asr == null) {
+                        try {
+                            loadCommands.get()
+                        } catch (t: Throwable) {
+                            SkylaLog.error("ENGINE", t)
+                            if (advance(session, Phase.PAUSED)) main.post { if (session == generation && running) listener.onEngineError("Couldn't load my offline ears.") }
+                            continue
+                        }
+                    }
                     val a = asr ?: continue
                     val v = vad ?: continue
                     val now = android.os.SystemClock.elapsedRealtime()
@@ -787,7 +846,9 @@ class ListenEngine(context: Context, private val listener: Listener) {
                         if (!tailPadded) s.acceptWaveform(decoderTail, SAMPLE_RATE)
                         s.inputFinished()
                         while (a.isReady(s)) a.decode(s)
-                        val fin = if (elapsed >= 20_000 && !settled) "" else a.getResult(s).text.trim()
+                        val fin = if (elapsed >= 20_000 && !settled || commandFromWake && !speechSeen) "" else a.getResult(s).text.trim()
+                        lastLoudness = (peak * 1000).toInt()
+                        lastHadSpeech = speechSeen
                         val fromWake = commandFromWake
                         val dictating = answering
                         val quick = !dictating && com.skyla.assistant.brain.CommandEndpoint.plainEnglish(if (fromWake) CommandParser.stripWake(fin) else fin)
@@ -828,6 +889,7 @@ class ListenEngine(context: Context, private val listener: Listener) {
         } catch (_: Throwable) {
         }
         rec?.release()
+        runCatching { loadCommands.get() }
         kwsStream?.release()
         asrStream?.release()
         kws?.release()
