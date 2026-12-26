@@ -10,7 +10,7 @@ def lists():
             p=l.rstrip('\n').split('\t')
             if len(p)<4: continue
             b=bpe(de(p[1],p[2]))
-            if b: syn+=[(p[0],b)]*(2 if 'tin_' in f else 1)
+            if b: syn+=[(p[0],b)]*(int(ARGS.get('focus',2)) if 'tin_' in f else 1)
     for fn in('cvlab.tsv','cvlab2.tsv'):
         for l in open(fn):
             p=l.rstrip('\n').split('\t')
@@ -20,7 +20,9 @@ def lists():
     me=[]
     if USER:
         for l in open('me/takes.tsv'):
-            p=l.rstrip('\n').split('\t'); d=' '.join(TX.W[w][0] if w in TX.W else w for w in p[2].split()); b=bpe(d)
+            p=l.rstrip('\n').split('\t')
+            if not p[0].endswith('_0.wav'): continue
+            d=' '.join(TX.W[w][0] if w in TX.W else w for w in p[2].split()); b=bpe(d)
             if b: me.append((p[0],b))
     return syn,real,me
 def worker(seed,q):
@@ -29,7 +31,7 @@ def worker(seed,q):
     wk=[sf.read(f,dtype='float32')[0] for f in sorted(glob.glob('syn/tinwake/*.wav'))]; r=g['rs']; st=[]
     def one():
         while True:
-            k=r.rand(); L,ir=(me,False) if me and k<USER else (real,True) if k<USER+.42 else (syn,False)
+            k=r.rand(); L,ir=(me,False) if me and k<USER else (real,True) if k<USER+float(ARGS.get('real',.42)) else (syn,False)
             f,b=L[r.randint(len(L))]; a,_=sf.read(f,dtype='float32')
             if len(a)>16000*9: continue
             if wk and not ir and r.rand()<.3:

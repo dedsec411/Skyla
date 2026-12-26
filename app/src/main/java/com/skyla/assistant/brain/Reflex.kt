@@ -20,10 +20,35 @@ object Reflex {
         else -> false
     }
 
-    fun sure(heard: String, app: (String) -> Float = { 0f }): Cmd? {
+    private val names = mapOf(
+        "wifi" to listOf("wifi"), "bluetooth" to listOf("bluetooth", "blutooth"), "data" to listOf("data", "internet"), "hotspot" to listOf("hotspot"),
+        "torch" to listOf("torch", "light", "flashlight", "batti", "roshni")
+    )
+
+    private fun named(c: Cmd?, text: String): Boolean {
+        val key = when (c) {
+            is Cmd.Toggle -> c.what
+            is Cmd.Flashlight -> "torch"
+            else -> return true
+        }
+        val wanted = names[key] ?: return true
+        return text.split(" ").any { w -> wanted.any { it == w || w.length >= 4 && SoundMatch.similarity(w, it) >= 0.8f } }
+    }
+
+    private val calling = Regex("^(.{2,30}?) ko (?:whatsapp (?:par |pe )?|video )?(?:call|phone) (?:karo|kar do|lagao|laga do|milao)$")
+
+    fun sure(heard: String, app: (String) -> Float = { 0f }, askFirst: ((String) -> Float)? = null): Cmd? =
+        decide(heard, app, askFirst).takeIf { named(it, CommandParser.clean(heard)) }
+
+    private fun decide(heard: String, app: (String) -> Float, askFirst: ((String) -> Float)?): Cmd? {
         var t = CommandParser.clean(heard)
         repeat(2) { t = t.replace(lead, "").replace(end, "") }
         if (t.isBlank() || t.split(" ").size > 7) return null
+        if (calling.matches(t)) {
+            val c = RomanUrdu.translate(t, guess = false)?.takeIf { it.sure && it.score >= 0.95f }?.let { CommandParser.parse(it.english) }
+            val who = (c as? Cmd.Call)?.who ?: (c as? Cmd.WaCall)?.who ?: return null
+            return if (askFirst != null && askFirst(who) >= 0.97f) c else null
+        }
         val h = RomanUrdu.translate(t, app = app, guess = false)?.takeIf { it.sure && it.score >= 0.93f }
             ?: return CommandParser.parse(t).takeIf { t.split(" ").size <= 3 && (it is Cmd.Flashlight && it.on != null || it is Cmd.Toggle && it.on != null) } ?: near(t, app)
         val c = CommandParser.parse(h.english)

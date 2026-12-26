@@ -169,7 +169,8 @@ class ListenEngine(context: Context, private val listener: Listener) {
         val wake = commandFromWake
         quickJob = quickWorker.submit<String> {
             val t = quickEar.hear(clip).let { if (wake) CommandParser.stripWake(it) else it }
-            if (com.skyla.assistant.brain.Reflex.sure(t) { com.skyla.assistant.actions.AppIndex.ranked(ctx, it)?.second ?: 0f } != null) t else ""
+            val people: ((String) -> Float)? = if (Prefs.confirmCalls) ::score else null
+            if (com.skyla.assistant.brain.Reflex.sure(t, { com.skyla.assistant.actions.AppIndex.ranked(ctx, it)?.second ?: 0f }, people) != null) t else ""
         }
     }
 

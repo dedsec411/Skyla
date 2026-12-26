@@ -2,7 +2,8 @@
 
 Speed. Nothing here has been measured on a phone yet. The activity log now has SPEED lines with the real times.
 
-- Quick ear: a 3 million parameter Urdu ear (the big one has about 120 million) that runs in every short pause. Fixed, harmless commands such as "torch on karo", "awaz kam karo" or "whatsapp kholo" act as soon as it is sure, without waiting for the big ear. Calls, messages, alarms and anything unclear still go to the big ear.
+- Quick ear: a 3 million parameter Urdu ear (the big one has about 120 million) that runs in every short pause. Fixed, harmless commands such as "torch on karo", "awaz kam karo" or "whatsapp kholo" act as soon as it is sure, without waiting for the big ear. With "Ask before calling" on, "ammi ko call karo" is quick too, because she checks first. Messages, alarms and anything unclear still go to the big ear.
+- What the quick ear would do, measured on a PC: on the owner's 30 instant commands it acted on 29 with none wrong (7 before it was tuned on his recordings; 4 of 5 takes kept out of tuning were right). On 660 clips from three synthetic voices it had never heard, 130 of 158 instant commands were caught and one action was wrong. On 301 clips of ordinary Urdu speech it did nothing. A new person's real voice will be caught less often until it is trained on more real people, and then falls back to the big ear. Decisions came about 0.1 seconds after the last word in a replay.
 - Her fixed replies are made once in the background and kept on the phone, so they play at once.
 - After "Skyla" she beeps and listens straight away. The spoken "Yes?" is off by default.
 - Say "Skyla" while she is talking and she stops and listens.

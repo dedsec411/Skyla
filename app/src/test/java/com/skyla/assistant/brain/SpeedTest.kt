@@ -31,6 +31,17 @@ class SpeedTest {
         )) assertNull(t, quick(t))
     }
 
+    @Test fun calls_are_quick_only_when_she_asks_first() {
+        val people = { n: String -> if (n == "ammi" || n == "bilal khan") 1f else 0.6f }
+        assertEquals("ammi", (Reflex.sure("ammi ko call karo", ::app, people) as Cmd.Call).who)
+        assertTrue(Reflex.sure("bilal khan ko whatsapp par call karo", ::app, people) is Cmd.WaCall)
+        assertTrue((Reflex.sure("ammi ko video call karo", ::app, people) as Cmd.WaCall).video)
+        assertNull(Reflex.sure("ammi ko call karo", ::app))
+        assertNull(Reflex.sure("saima ko call karo", ::app, people))
+        assertNull(Reflex.sure("ammi ko message karo", ::app, people))
+        assertNull(quick("tuth band karo"))
+    }
+
     @Test fun live_talk_starts_only_when_asked() {
         for (t in listOf("live", "live talk", "baat karo", "let's talk", "gup shup karo", "go live")) assertEquals(t, Cmd.Control("live"), CommandParser.parse(CommandParser.clean(t)))
         for (t in listOf("ali se baat karao", "ammi ko call karo", "live cricket score")) assertFalse(t, CommandParser.parse(CommandParser.clean(t)) == Cmd.Control("live"))

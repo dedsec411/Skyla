@@ -313,8 +313,8 @@ class LiveTalk(private val ctx: Context, private val about: String, private val 
 
     companion object {
         fun problem(ctx: Context): String? = when {
-            !Prefs.liveTalk -> "Live talk is off. Turn it on in my settings, under Smart answers. It sends your voice to Google while you talk."
-            Prefs.keyFor(LiveWire.ENDPOINT).isBlank() -> "Live talk needs your free Google key. Add it in my settings under Smart answers."
+            !Prefs.liveTalk -> "Live talk is off. Turn it on in my settings, under Online brain. It sends your voice to Google while you talk."
+            Prefs.keyFor(LiveWire.ENDPOINT).isBlank() -> "Live talk needs your free Google key. Add it in my settings under Online brain."
             !Net.isOnline(ctx) -> "Live talk needs internet, and I'm offline right now."
             UnlockGate.needsUnlock(ctx) -> "Unlock your phone and ask me again."
             else -> null
